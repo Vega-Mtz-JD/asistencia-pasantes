@@ -141,7 +141,7 @@ export async function getMonth(
   internId: string,
   month: string,
   now = new Date(),
-): Promise<{ days: Day[]; minutes: number } | null> {
+): Promise<{ days: (Day & { description: string | null })[]; minutes: number } | null> {
   const intern = await getIntern(internId);
   if (!intern) return null;
   const [owner] = await db
@@ -154,19 +154,25 @@ export async function getMonth(
   const first = `${month}-01`;
   const last = new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10);
   const rows = await db
-    .select({ date: workdays.date, kind: marks.kind, at: marks.markedAt })
+    .select({
+      date: workdays.date, description: workdays.description, kind: marks.kind, at: marks.markedAt,
+    })
     .from(marks)
     .innerJoin(workdays, eq(workdays.id, marks.workdayId))
     .where(and(eq(workdays.internId, internId), gte(workdays.date, first), lte(workdays.date, last)))
     .orderBy(asc(marks.markedAt));
   const byDate = new Map<string, Mark[]>();
-  for (const { date, ...row } of rows) byDate.set(date, [...(byDate.get(date) ?? []), row]);
+  const notes = new Map<string, string | null>();
+  for (const { date, description, ...row } of rows) {
+    byDate.set(date, [...(byDate.get(date) ?? []), row]);
+    notes.set(date, description);
+  }
 
   const free = await db
     .select().from(holidays).where(and(gte(holidays.date, first), lte(holidays.date, last)));
   const days = monthDays({
     month, today: laPazDate(now), from, to: intern.endDate ?? null, schedule: intern.schedule,
     holidays: new Map(free.map(({ date, name }) => [date, name])), marks: byDate,
-  });
+  }).map((day) => ({ ...day, description: notes.get(day.date) ?? null }));
   return { days, minutes: days.reduce((sum, day) => sum + day.minutes, 0) };
 }
