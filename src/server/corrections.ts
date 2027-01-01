@@ -10,7 +10,7 @@ import { isValid, marksOf } from "./attendance";
 import { logAudit } from "./audit";
 import { UserError, violates } from "./errors";
 import { assertAssigned, note, type DayRef } from "./review";
-import { syncWorkdays } from "./workdays";
+import { sinceOf, syncWorkdays } from "./workdays";
 
 const RELOAD = "Recarga la página e intenta de nuevo.";
 const ALREADY_ASKED = "Ya pediste una corrección para este día.";
@@ -86,12 +86,12 @@ export async function requestCorrection(
   try {
     await db.transaction(async (tx) => {
       const [owner] = await tx
-        .select({ createdAt: user.createdAt })
+        .select({ createdAt: user.createdAt, start: interns.startDate })
         .from(interns)
         .innerJoin(user, eq(user.id, interns.userId))
         .where(eq(interns.userId, internId));
       if (!owner) throw new UserError("Faltan datos en tu cuenta. Pide al administrador que los complete.");
-      if (date < laPazDate(owner.createdAt)) throw new UserError("Ese día es anterior a tu cuenta.");
+      if (date < sinceOf(owner.start, owner.createdAt)) throw new UserError("Ese día es anterior a tu pasantía.");
       // Primero con su horario; si no se lo esperaba ese día, sin él.
       await syncWorkdays(tx, internId, now);
       const added = await tx

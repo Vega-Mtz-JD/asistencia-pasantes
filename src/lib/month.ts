@@ -18,3 +18,10 @@ export function readMonth(value: string | string[] | undefined): string {
   const current = currentMonth();
   return typeof value === "string" && MONTH.test(value) && value < current ? value : current;
 }
+
+/** Fechas de un mes AAAA-MM. En UTC, porque una fecha sola no tiene zona horaria. */
+export function datesOf(month: string): string[] {
+  const [year, number] = month.split("-").map(Number);
+  const length = new Date(Date.UTC(year, number, 0)).getUTCDate();
+  return Array.from({ length }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);
+}

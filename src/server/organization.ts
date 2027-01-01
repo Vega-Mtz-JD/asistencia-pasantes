@@ -135,10 +135,10 @@ export async function saveIntern(
 
       const row = { ...data, endDate: data.endDate ?? null };
       // Sin estos datos no podía marcar: los días anteriores no cuentan como faltas.
-      const syncedThrough = addDays(laPazDate(now), -1);
+      const trackedFrom = laPazDate(now);
       await tx
         .insert(interns)
-        .values({ userId, ...row, syncedThrough })
+        .values({ userId, ...row, trackedFrom, syncedThrough: addDays(trackedFrom, -1) })
         .onConflictDoUpdate({ target: interns.userId, set: row });
       await tx.delete(schedules).where(eq(schedules.internId, userId));
       await tx.insert(schedules).values(schedule.map((block) => ({ internId: userId, ...block })));

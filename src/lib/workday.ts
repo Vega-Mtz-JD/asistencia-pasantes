@@ -1,4 +1,5 @@
 import { countsHours, type ReviewStatus } from "./day";
+import { datesOf } from "./month";
 import { laPazTime } from "./time";
 
 export const MARK_KINDS = ["in", "out"] as const;
@@ -48,13 +49,6 @@ export type Day = {
   holiday: string | null;
   review: ReviewStatus;
 };
-
-/** Fechas de un mes AAAA-MM. En UTC, porque una fecha sola no tiene zona horaria. */
-function datesOf(month: string): string[] {
-  const [year, number] = month.split("-").map(Number);
-  const length = new Date(Date.UTC(year, number, 0)).getUTCDate();
-  return Array.from({ length }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);
-}
 
 /** Días para mostrar de un mes, del más reciente al más antiguo. */
 export function monthDays(input: {

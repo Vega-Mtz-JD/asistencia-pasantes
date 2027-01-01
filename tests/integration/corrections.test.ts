@@ -114,7 +114,7 @@ describe("pedir una corrección", () => {
     const { ana, eva, ask, day } = await setup();
     await expect(ask(11, full)).rejects.toThrow("Podrás corregir este día desde mañana.");
     await expect(ask(12, full)).rejects.toThrow("Ese día todavía no llega.");
-    await expect(ask(3, full)).rejects.toThrow("Ese día es anterior a tu cuenta.");
+    await expect(ask(3, full)).rejects.toThrow("Ese día es anterior a tu pasantía.");
     await expect(requestCorrection(ana, "2027-02-30", { proposed: full, reason: "x", version: null }, monday)).rejects.toThrow("Recarga la página e intenta de nuevo.");
     await expect(ask(6, full, " ")).rejects.toThrow("Escribe el motivo.");
     await expect(ask(6, [])).rejects.toThrow("No cambiaste ninguna hora.");

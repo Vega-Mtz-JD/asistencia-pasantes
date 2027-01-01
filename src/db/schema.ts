@@ -94,6 +94,8 @@ export const interns = pgTable("interns", {
   toleranceMinutes: integer("tolerance_minutes").notNull().default(15),
   /** Hasta qué fecha ya se guardaron sus días esperados. */
   syncedThrough: date("synced_through"),
+  /** Desde qué fecha se guardan. Los anteriores solo los completa el pasante. */
+  trackedFrom: date("tracked_from"),
 }, (t) => [
   check("intern_dates", sql`${t.endDate} is null or ${t.endDate} >= ${t.startDate}`),
   check("intern_tolerance", sql`${t.toleranceMinutes} between 0 and 120`),

@@ -14,7 +14,7 @@ import { marksByDay, type MarkView } from "./attendance";
 import { logAudit } from "./audit";
 import { UserError } from "./errors";
 import { getIntern } from "./organization";
-import { ensureAll, ensureWorkdays, hasPendingCorrection, isVisible } from "./workdays";
+import { ensureAll, ensureWorkdays, hasPendingCorrection, isVisible, sinceOf } from "./workdays";
 
 /** Un día y la versión que la persona tenía en pantalla. */
 export type DayRef = { id: string; version: number };
@@ -22,6 +22,7 @@ export type DayRef = { id: string; version: number };
 export type DayChoice = DayRef & { halfDays?: Halves | null };
 
 export type ReviewDay = DayRef & {
+  internId: string;
   date: string;
   status: ReviewStatus;
   segments: Segment[];
@@ -56,6 +57,8 @@ export type ReviewDay = DayRef & {
   } | null;
   /** Alguna corrección cambió sus marcas. */
   corrected: boolean;
+  /** Todo lo que tiene lo escribió después: ninguna marca se hizo ese día. */
+  filledLater: boolean;
   /** Nombre del feriado, si lo es. */
   holiday: string | null;
   /** Si entra en la revisión. Un domingo sin marcas puede existir solo por una corrección rechazada. */
@@ -73,6 +76,11 @@ const assignedTo = (supervisorId: string) => sql`exists (
     and (assignments.intern_id = interns.user_id or assignments.area_id = interns.area_id)
 )`;
 
+/** Si ese día alguien marcó de verdad, aunque después se corrigiera. */
+const wasMarked = sql<boolean>`exists (
+  select 1 from marks where marks.workday_id = workdays.id and marks.correction_id is null
+)`;
+
 export async function assertAssigned(from: Db | Tx, supervisorId: string, internId: string): Promise<void> {
   if (!(await from.$count(interns, and(eq(interns.userId, internId), assignedTo(supervisorId)))))
     throw new UserError("Este pasante ya no está asignado a ti.");
@@ -81,7 +89,7 @@ export async function assertAssigned(from: Db | Tx, supervisorId: string, intern
 /** Días con lo necesario para mostrarlos o decidir, en orden. */
 export async function loadDays(from: Db | Tx, where: SQL | undefined): Promise<ReviewDay[]> {
   const rows = await from
-    .select({ ...getTableColumns(workdays), holiday: holidays.name, visible: isVisible })
+    .select({ ...getTableColumns(workdays), holiday: holidays.name, visible: isVisible, marked: wasMarked })
     .from(workdays)
     .innerJoin(interns, eq(interns.userId, workdays.internId))
     .leftJoin(holidays, eq(holidays.date, workdays.date))
@@ -113,13 +121,14 @@ export async function loadDays(from: Db | Tx, where: SQL | undefined): Promise<R
   const lastCorrections = new Map(asked.map(({ workdayId, ...correction }) => [workdayId, correction]));
   const corrected = new Set(asked.filter((c) => c.status === "accepted").map((c) => c.workdayId));
 
-  return rows.map(({ id, version, date, status, schedule, description, holiday, visible, halfDays }) => {
+  return rows.map(({ id, internId, marked, version, date, status, schedule, description, holiday, visible, halfDays }) => {
     const own = marks.get(id) ?? [];
     const segments = toSegments(own);
     const worked = segments.reduce((sum, segment) => sum + (segment.minutes ?? 0), 0);
     const suggested = segments.length ? suggestHalves(worked) : null;
+    const correction = lastCorrections.get(id) ?? null;
     return {
-      id, version, date, status, segments, marks: own, description, holiday, visible,
+      id, internId, version, date, status, segments, marks: own, description, holiday, visible,
       minutes: countsHours(status) ? worked : 0,
       suggested,
       // Los días aceptados antes de que se guardara usan la sugerencia.
@@ -128,13 +137,14 @@ export async function loadDays(from: Db | Tx, where: SQL | undefined): Promise<R
       schedule: schedule?.blocks ?? [],
       complete: segments.length > 0 && segments.at(-1)!.end !== null,
       lastReview: lastReviews.get(id) ?? null,
-      correction: lastCorrections.get(id) ?? null,
+      correction,
+      filledLater: !marked && (own.length > 0 || correction?.status === "pending"),
       corrected: corrected.has(id),
     };
   });
 }
 
-/** Un día del propio pasante: null si la fecha no existe, no llega o es anterior a su cuenta. */
+/** Un día del propio pasante: null si la fecha no existe, no llega o es anterior a su pasantía. */
 export async function getOwnDay(
   internId: string,
   date: string,
@@ -143,11 +153,11 @@ export async function getOwnDay(
   const today = laPazDate(now);
   if (!z.iso.date().safeParse(date).success || date > today) return null;
   const [owner] = await db
-    .select({ createdAt: user.createdAt })
+    .select({ createdAt: user.createdAt, start: interns.startDate })
     .from(interns)
     .innerJoin(user, eq(user.id, interns.userId))
     .where(eq(interns.userId, internId));
-  if (!owner || date < laPazDate(owner.createdAt)) return null;
+  if (!owner || date < sinceOf(owner.start, owner.createdAt)) return null;
   await ensureWorkdays(internId, now);
   const [day] = await loadDays(db, and(eq(workdays.internId, internId), eq(workdays.date, date)));
   const isToday = date === today;

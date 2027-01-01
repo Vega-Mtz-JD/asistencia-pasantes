@@ -24,6 +24,12 @@ export const isVisible = sql<boolean>`(
   )
 )`;
 
+/** Desde cuándo puede completar días: el inicio de su pasantía, aunque la cuenta sea posterior. */
+export const sinceOf = (startDate: string, createdAt: Date): string => {
+  const created = laPazDate(createdAt);
+  return startDate < created ? startDate : created;
+};
+
 /** Los tramos del horario actual, por día de la semana. */
 async function weekOf(tx: Tx, internId: string): Promise<Map<number, DaySchedule["blocks"]>> {
   const blocks = await tx
