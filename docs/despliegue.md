@@ -21,7 +21,7 @@ Escríbelas solo en el panel del servicio. Nunca en el código ni en un chat.
 4. Si Vercel te da otra dirección, corrige `BETTER_AUTH_URL` y vuelve a publicar.
 5. Comprueba que `/api/salud` responda `{"ok":true}`.
 
-El plan gratuito de Vercel es para uso personal no comercial. Antes del piloto con la institución hay que consultarles.
+El plan gratuito de Vercel es para uso personal no comercial. Antes del piloto con la institución hay que consultarle a Vercel.
 
 Para las vistas previas (**Preview**) carga solo un `BETTER_AUTH_SECRET` distinto: sin él fallan. No tienen base de datos, así que no permiten ingresar. Si alguna vez la necesitan, dales una aparte: nunca la real.
 
