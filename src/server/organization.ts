@@ -1,6 +1,6 @@
 import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db";
+import { db, type Db, type Tx } from "@/db";
 import { areas, assignments, holidays, interns, schedules, user } from "@/db/schema";
 import { sortSchedule, validateSchedule, type ScheduleBlock } from "@/lib/schedule";
 import { logAudit } from "./audit";
@@ -80,10 +80,10 @@ const internInput = z
     message: "La fecha final debe ser después del inicio.",
   });
 
-export async function getIntern(userId: string): Promise<InternInput | null> {
-  const [row] = await db.select().from(interns).where(eq(interns.userId, userId));
+export async function getIntern(userId: string, from: Db | Tx = db): Promise<InternInput | null> {
+  const [row] = await from.select().from(interns).where(eq(interns.userId, userId));
   if (!row) return null;
-  const blocks = await db
+  const blocks = await from
     .select({
       weekday: schedules.weekday, startTime: schedules.startTime, endTime: schedules.endTime,
     })
@@ -110,13 +110,13 @@ export async function saveIntern(actorId: string, input: InternInput): Promise<v
   const problem = validateSchedule(schedule);
   if (problem) throw new UserError(problem);
 
-  const before = await getIntern(userId);
   try {
     await db.transaction(async (tx) => {
       // El bloqueo pone en fila dos guardados a la vez.
       const [owner] = await tx
         .select({ role: user.role }).from(user).where(eq(user.id, userId)).for("update");
       if (owner?.role !== "intern") throw new UserError("Esa cuenta no es de un pasante.");
+      const before = await getIntern(userId, tx);
 
       const row = { ...data, endDate: data.endDate ?? null };
       await tx
@@ -160,11 +160,13 @@ export async function saveHoliday(
 ): Promise<void> {
   const data = check(holidayInput, input);
   await db.transaction(async (tx) => {
+    const [before] = await tx
+      .select().from(holidays).where(eq(holidays.date, data.date)).for("update");
     await tx
       .insert(holidays).values(data)
       .onConflictDoUpdate({ target: holidays.date, set: { name: data.name } });
     await logAudit(tx, {
-      actorId, action: "holiday.save", entity: "holiday", entityId: data.date, after: data,
+      actorId, action: "holiday.save", entity: "holiday", entityId: data.date, before, after: data,
     });
   });
 }

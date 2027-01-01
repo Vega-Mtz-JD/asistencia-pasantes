@@ -86,6 +86,8 @@ describe("feriados", () => {
     await removeHoliday(admin.id, "2027-01-22");
     expect(await listHolidays()).toEqual([]);
     expect(await actions()).toEqual(["area.create", "holiday.save", "holiday.save", "holiday.remove"]);
+    const renamed = (await db.select().from(auditLogs))[2];
+    expect(renamed.before).toEqual({ date: "2027-01-22", name: "Estado Plurinacional" });
   });
 
   test("rechaza una fecha que no existe o un nombre vacío", async () => {

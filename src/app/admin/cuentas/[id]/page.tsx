@@ -7,6 +7,7 @@ import { requireUser } from "@/server/guard";
 import { getAssignments, getIntern, listAreas, listInterns } from "@/server/organization";
 import { AccountActions } from "./account-actions";
 import { AssignmentsForm } from "./assignments-form";
+import { DetailsForm } from "./details-form";
 import { InternForm } from "./intern-form";
 
 export const metadata: Metadata = { title: "Cuenta" };
@@ -23,6 +24,7 @@ export default async function AccountPage({ params }: PageProps<"/admin/cuentas/
           {ROLE_LABELS[account.role]}, {account.email}
           {!account.active && <strong className="text-destructive"> (cuenta inactiva)</strong>}
         </p>
+        <DetailsForm account={account} own={account.id === user.id} />
         {account.role === "intern" && (
           <InternForm userId={account.id} areas={await listAreas()} intern={await getIntern(account.id)} />
         )}

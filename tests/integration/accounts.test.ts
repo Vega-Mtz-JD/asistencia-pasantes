@@ -3,8 +3,11 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { db } from "@/db";
 import { auditLogs, session, user } from "@/db/schema";
 import type { Role } from "@/lib/roles";
-import { createAccount, listAccounts, resetPassword, setAccountActive } from "@/server/accounts";
+import {
+  createAccount, listAccounts, resetPassword, setAccountActive, updateAccount,
+} from "@/server/accounts";
 import { auth } from "@/server/auth";
+import { saveArea, saveIntern, setAssignments } from "@/server/organization";
 import { makeUser, resetDb } from "./helpers";
 
 beforeEach(resetDb);
@@ -108,5 +111,77 @@ describe("lista de cuentas", () => {
     expect(await names({ query: "ZOE@" })).toEqual(["Zoe"]);
     expect(await names({ query: "%" })).toEqual(["Ana 100%"]);
     expect(await names({ role: "intern", active: true })).toEqual(["Zoe"]);
+  });
+});
+
+describe("corregir datos", () => {
+  const HAS_DATA = "Esta cuenta ya tiene datos de su rol. Desactívala y crea otra.";
+
+  test("cambia nombre y correo, y se ingresa con el nuevo", async () => {
+    const admin = await makeUser("admin");
+    const { userId, temporaryPassword } = await make("intern", "Anna");
+    await updateAccount(admin.id, userId, { name: " Ana Quispe ", email: " ANA@ejemplo.test ", role: "intern" });
+    expect(await find(userId)).toMatchObject({ name: "Ana Quispe", email: "ana@ejemplo.test" });
+    await signIn("ana@ejemplo.test", temporaryPassword);
+    await expect(signIn("anna@ejemplo.test", temporaryPassword)).rejects.toThrow();
+    const log = (await db.select().from(auditLogs)).find((row) => row.action === "account.update");
+    expect(log).toMatchObject({
+      actorId: admin.id, entityId: userId,
+      before: { name: "Anna", email: "anna@ejemplo.test", role: "intern" },
+      after: { name: "Ana Quispe", email: "ana@ejemplo.test", role: "intern" },
+    });
+  });
+
+  test("guardar sin cambios no agrega un registro", async () => {
+    const admin = await makeUser("admin");
+    const ana = await makeUser("intern");
+    await updateAccount(admin.id, ana.id, { name: ana.name, email: ana.email, role: "intern" });
+    expect(await actions()).toEqual([]);
+  });
+
+  test("rechaza un correo usado, datos inválidos y cuentas que no existen", async () => {
+    const admin = await makeUser("admin");
+    const ana = await makeUser("intern");
+    const data = { name: "Ana", email: "ana@ejemplo.test", role: "intern" as const };
+    await expect(updateAccount(admin.id, ana.id, { ...data, email: admin.email })).rejects.toThrow("Ya existe una cuenta con ese correo.");
+    await expect(updateAccount(admin.id, ana.id, { ...data, name: " " })).rejects.toThrow("Escribe el nombre.");
+    await expect(updateAccount(admin.id, "nadie", data)).rejects.toThrow("Esa cuenta ya no existe.");
+  });
+
+  test("el rol cambia solo si la cuenta no tiene datos del anterior", async () => {
+    const admin = await makeUser("admin");
+    const [free, ana, boss] = [await makeUser("staff"), await makeUser("intern"), await makeUser("supervisor")];
+    const change = (row: typeof ana, role: Role, name = row.name) =>
+      updateAccount(admin.id, row.id, { name, email: row.email, role });
+    await change(free, "supervisor");
+    expect((await find(free.id)).role).toBe("supervisor");
+
+    const areaId = await saveArea(admin.id, { name: "Sistemas", floor: "2" });
+    await saveIntern(admin.id, {
+      userId: ana.id, areaId, career: "Sistemas", startDate: "2027-01-04", toleranceMinutes: 15,
+      schedule: [{ weekday: 1, startTime: "08:00", endTime: "12:00" }],
+    });
+    await setAssignments(admin.id, boss.id, { internIds: [ana.id], areaIds: [] });
+    await expect(change(ana, "staff")).rejects.toThrow(HAS_DATA);
+    await expect(change(boss, "staff")).rejects.toThrow(HAS_DATA);
+    await change(ana, "intern", "Ana Corregida");
+    expect(await find(ana.id)).toMatchObject({ name: "Ana Corregida", role: "intern" });
+  });
+
+  test("nadie cambia su propio rol, pero sí su nombre", async () => {
+    const admin = await makeUser("admin");
+    await makeUser("admin");
+    const data = { name: "Jefa Nueva", email: admin.email };
+    await expect(updateAccount(admin.id, admin.id, { ...data, role: "staff" })).rejects.toThrow("No puedes cambiar tu propio rol.");
+    await updateAccount(admin.id, admin.id, { ...data, role: "admin" });
+    expect((await find(admin.id)).name).toBe("Jefa Nueva");
+  });
+
+  test("si dos administradores se quitan el rol a la vez, queda uno", async () => {
+    const [a, b] = [await makeUser("admin"), await makeUser("admin")];
+    const demote = (by: typeof a, row: typeof a) =>
+      updateAccount(by.id, row.id, { name: row.name, email: row.email, role: "staff" });
+    await Promise.allSettled([demote(a, b), demote(b, a)]);
+    expect((await db.select().from(user)).filter((row) => row.role === "admin")).toHaveLength(1);
   });
 });

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { Role } from "@/lib/roles";
-import { createAccount, resetPassword, setAccountActive } from "@/server/accounts";
+import { createAccount, resetPassword, setAccountActive, updateAccount } from "@/server/accounts";
 import { run } from "@/server/action";
 import { UserError } from "@/server/errors";
 import { requireUser } from "@/server/guard";
@@ -20,6 +20,20 @@ export async function createAccountAction(data: FormData) {
     });
     return { ...created, email: email.trim().toLowerCase() };
   });
+}
+
+export async function updateAccountAction(userId: string, data: FormData) {
+  const admin = await requireUser("admin");
+  const result = await run(() =>
+    updateAccount(admin.id, userId, {
+      name: String(data.get("name") ?? ""),
+      email: String(data.get("email") ?? ""),
+      // En la cuenta propia el formulario no ofrece el rol.
+      role: (data.get("role") ?? (userId === admin.id ? admin.role : "")) as Role,
+    }),
+  );
+  revalidatePath("/admin/cuentas", "layout");
+  return result;
 }
 
 export async function setActiveAction(userId: string, active: boolean) {

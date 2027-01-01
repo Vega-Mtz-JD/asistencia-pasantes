@@ -55,3 +55,26 @@ test("la lista se lee en celular", async ({ page }) => {
   await expect(page.getByRole("link", { name: /Maximiliano/ })).toBeVisible();
   await expectNoSidewaysScroll(page);
 });
+
+test("corregir el correo de una cuenta", async ({ page, browser }) => {
+  const ana = await seedAccount("intern", "Anna");
+  await enter(page, await seedAccount("admin", "Jefa"));
+  await page.goto(`/admin/cuentas/${ana.userId}`);
+  await page.getByLabel("Nombre completo").fill("Ana Quispe");
+  await page.getByLabel("Correo").fill("ana.quispe@ejemplo.test");
+  await page.getByRole("button", { name: "Guardar cuenta" }).click();
+  await expect(page.getByText("Cuenta guardada.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ana Quispe");
+
+  const other = await browser.newContext();
+  await enter(await other.newPage(), { email: "ana.quispe@ejemplo.test", password: ana.password });
+  await other.close();
+});
+
+test("en la cuenta propia no se elige el rol", async ({ page }) => {
+  const admin = await seedAccount("admin", "Jefa");
+  await enter(page, admin);
+  await page.goto(`/admin/cuentas/${admin.userId}`);
+  await expect(page.getByLabel("Nombre completo")).toHaveValue("Jefa");
+  await expect(page.getByLabel("Rol")).toHaveCount(0);
+});

@@ -3,8 +3,8 @@ import { APIError } from "better-auth/api";
 import { hashPassword } from "better-auth/crypto";
 import { z } from "zod";
 import { and, asc, eq, ilike, ne, or } from "drizzle-orm";
-import { db } from "@/db";
-import { account, session, user } from "@/db/schema";
+import { db, type Tx } from "@/db";
+import { account, assignments, interns, session, user } from "@/db/schema";
 import { ROLES, type Role } from "@/lib/roles";
 import { logAudit } from "./audit";
 import { auth } from "./auth";
@@ -113,6 +113,56 @@ export async function getAccount(userId: string): Promise<AccountRow | null> {
 
 const NOT_FOUND = "Esa cuenta ya no existe.";
 
+/** Impide dejar el sistema sin administradores. Bloquearlos pone en fila a dos cambios a la vez. */
+async function keepAnAdmin(tx: Tx, leavingId: string): Promise<void> {
+  const admins = await tx
+    .select({ id: user.id })
+    .from(user)
+    .where(and(eq(user.role, "admin"), eq(user.active, true)))
+    .orderBy(asc(user.id))
+    .for("update");
+  if (admins.length === 1 && admins[0].id === leavingId)
+    throw new UserError("Debe quedar al menos un administrador activo.");
+}
+
+export async function updateAccount(
+  actorId: string,
+  userId: string,
+  input: { name: string; email: string; role: Role },
+): Promise<void> {
+  const parsed = accountInput.safeParse(input);
+  if (!parsed.success) throw new UserError(parsed.error.issues[0].message);
+  const after = parsed.data;
+  try {
+    await db.transaction(async (tx) => {
+      if (after.role !== "admin") await keepAnAdmin(tx, userId);
+      const [before] = await tx
+        .select({ name: user.name, email: user.email, role: user.role })
+        .from(user)
+        .where(eq(user.id, userId))
+        .for("update");
+      if (!before) throw new UserError(NOT_FOUND);
+      if (before.role !== after.role) {
+        if (actorId === userId) throw new UserError("No puedes cambiar tu propio rol.");
+        const used =
+          (await tx.$count(interns, eq(interns.userId, userId))) +
+          (await tx.$count(assignments, eq(assignments.assigneeId, userId)));
+        if (used)
+          throw new UserError("Esta cuenta ya tiene datos de su rol. Desactívala y crea otra.");
+      }
+      if (before.name === after.name && before.email === after.email && before.role === after.role)
+        return;
+      await tx.update(user).set(after).where(eq(user.id, userId));
+      await logAudit(tx, {
+        actorId, action: "account.update", entity: "user", entityId: userId, before, after,
+      });
+    });
+  } catch (error) {
+    if (violates(error, "unique")) throw new UserError("Ya existe una cuenta con ese correo.");
+    throw error;
+  }
+}
+
 export async function setAccountActive(
   actorId: string,
   userId: string,
@@ -120,17 +170,7 @@ export async function setAccountActive(
 ): Promise<void> {
   if (!active && actorId === userId) throw new UserError("No puedes desactivar tu propia cuenta.");
   await db.transaction(async (tx) => {
-    // Bloquear a los administradores pone en fila a dos que se desactiven a la vez.
-    if (!active) {
-      const admins = await tx
-        .select({ id: user.id })
-        .from(user)
-        .where(and(eq(user.role, "admin"), eq(user.active, true)))
-        .orderBy(asc(user.id))
-        .for("update");
-      if (admins.length === 1 && admins[0].id === userId)
-        throw new UserError("Debe quedar al menos un administrador activo.");
-    }
+    if (!active) await keepAnAdmin(tx, userId);
     const [changed] = await tx
       .update(user)
       .set({ active })
