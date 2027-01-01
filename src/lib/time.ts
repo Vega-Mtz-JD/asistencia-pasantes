@@ -26,3 +26,8 @@ export function laPazHour(date: Date): number {
 export function laPazDate(date: Date): string {
   return calendar.format(date);
 }
+
+/** Hora de La Paz como HH:MM. */
+export function laPazTime(date: Date): string {
+  return clock.format(date).slice(0, 5);
+}
