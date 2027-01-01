@@ -7,6 +7,7 @@ import { monthName, shiftMonth } from "@/lib/month";
 import { dayFigures, KIND_NAMES, SHEET_COLUMNS, type Column, type ReportDay } from "@/lib/report";
 import { describeShifts, hoursOf, scheduledHalves, sheetHours, SHIFT_LABELS } from "@/lib/shift";
 import { addDays, formatDate, formatDay, laPazDate, laPazTime } from "@/lib/time";
+import { NIGHT } from "./brand";
 import type { ReportRow } from "@/server/reports";
 
 // Solo puede abrir su propia letra: ninguna dirección ni otro archivo del servidor.
@@ -15,10 +16,11 @@ pdfmake.setFonts(Roboto);
 pdfmake.setUrlAccessPolicy(() => false);
 pdfmake.setLocalAccessPolicy((path) => dirname(path) === fontFolder);
 
-const NAVY = "#1b2a6b";
 const GREY = "#55607f";
 const capitalize = (text: string) => text[0].toUpperCase() + text.slice(1);
-const head = (labels: string[]): TableCell[] => labels.map((text) => ({ text, bold: true, color: NAVY }));
+const headCell = (text: string, alignment: "left" | "right" = "left"): TableCell =>
+  ({ text, alignment, bold: true, color: "#ffffff", fillColor: NIGHT });
+const head = (labels: string[]): TableCell[] => labels.map((text) => headCell(text));
 const lines = {
   hLineWidth: (row: number) => (row === 0 ? 0 : 0.5),
   vLineWidth: () => 0,
@@ -81,7 +83,7 @@ function personSheet({ name, areaName, totals, days }: ReportRow): Content[] {
       table: {
         headerRows: 1, dontBreakRows: true, widths: [150, 150, 50, "*"],
         body: [
-          [...head(["Fecha", "Jornada"]), { text: "Horas", bold: true, color: NAVY, alignment: "right" }, ...head(["Observaciones"])],
+          [...head(["Fecha", "Jornada"]), headCell("Horas", "right"), ...head(["Observaciones"])],
           ...days.map(dayRow),
           [
             { text: "Total", bold: true }, { text: describeShifts(totals), bold: true },
@@ -141,7 +143,7 @@ export function reportPdf(
       columns: [{ text: made }, { text: `Página ${page} de ${count}`, alignment: "right" }],
     }),
     content: [
-      { text: "Planilla de asistencia", fontSize: 18, color: NAVY },
+      { text: "Planilla de asistencia", fontSize: 18, bold: true, color: NIGHT },
       { text: capitalize(periodOf(info.from, info.to)), fontSize: 11, margin: [0, 2, 0, 10] },
       ...(!person ? [{ text: "Sin datos en estas fechas.", fontSize: 11 }] : detail ? personSheet(person) : groupSheet(rows)),
     ],

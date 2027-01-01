@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { totalsOf, type ReportDay } from "@/lib/report";
 import { addDays } from "@/lib/time";
 import { reportExcel } from "@/server/export/excel";
@@ -113,6 +113,25 @@ test("excel: dos hojas, fechas y horas como números, y ningún texto como fórm
   expect(summary).toMatch(/<v>2<\/v>.*<v>0<\/v>.*<v>8<\/v>/);
   expect(summary).not.toContain(`<v>${463 / 1440}</v>`);
   expect(texts).toContain("Medio día");
+});
+
+test("pdf y excel usan el mismo azul noche en sus encabezados, con letra blanca", async () => {
+  const pdf = await reportPdf([person("Ana")], { ...info, detail: false });
+  const page = await (await getDocument({ data: new Uint8Array(pdf) }).promise).getPage(1);
+  const { fnArray, argsArray } = await page.getOperatorList();
+  const fills = fnArray.flatMap((fn, i) => (fn === OPS.setFillRGBColor ? [String(argsArray[i][0]).toLowerCase()] : []));
+  expect(fills).toContain("#101a4a");
+  expect(fills).toContain("#ffffff");
+
+  const { styles, summary, days } = partsOf(await reportExcel([person("Ana")], range));
+  expect(styles).toMatch(/<fgColor rgb="(FF)?101a4a"/i);
+  expect(styles).toMatch(/<color rgb="(FF)?ffffff"/i);
+  // Solo la primera fila: los datos siguen en negro sobre blanco.
+  const styled = (sheet: string, row: number) => new Set([...sheet.match(new RegExp(`<row r="${row}".*?</row>`))![0].matchAll(/ s="(\d+)"/g)].map((m) => m[1]));
+  for (const sheet of [summary, days]) {
+    expect(styled(sheet, 1).size).toBe(1);
+    expect([...styled(sheet, 2)]).not.toContain([...styled(sheet, 1)][0]);
+  }
 });
 
 test("sin nadie, ambos lo dicen", async () => {

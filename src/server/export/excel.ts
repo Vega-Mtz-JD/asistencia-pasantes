@@ -3,9 +3,12 @@ import { REVIEW_LABELS } from "@/lib/day";
 import { dayFigures, KIND_NAMES } from "@/lib/report";
 import { hoursOf, SHIFT_LABELS, sheetHours } from "@/lib/shift";
 import { describeSegment } from "@/lib/workday";
+import { NIGHT } from "./brand";
 import type { ReportRow } from "@/server/reports";
 
-const head = (labels: string[]): Row => labels.map((value) => ({ value, fontWeight: "bold" as const, wrap: true }));
+const head = (labels: string[]): Row => labels.map((value) => ({
+  value, fontWeight: "bold" as const, wrap: true, textColor: "#ffffff", backgroundColor: NIGHT, alignVertical: "center" as const,
+}));
 /** Siempre como texto: un nombre que empieza con "=" no se vuelve fórmula. */
 const text = (value: string) => ({ value, type: String });
 const count = (value: number) => ({ value, type: Number });
