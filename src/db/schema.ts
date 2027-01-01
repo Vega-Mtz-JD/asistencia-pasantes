@@ -74,9 +74,9 @@ export const rateLimit = pgTable("rate_limit", {
 
 export const areas = pgTable("areas", {
   id: id(),
-  name: text("name").notNull().unique(),
+  name: text("name").notNull(),
   floor: text("floor").notNull(),
-});
+}, (t) => [uniqueIndex("area_name").on(sql`lower(${t.name})`)]);
 
 export const interns = pgTable("interns", {
   userId: text("user_id").primaryKey().references(() => user.id),

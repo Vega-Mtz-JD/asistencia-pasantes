@@ -1,10 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import type { Role } from "@/lib/roles";
 import { createAccount, resetPassword, setAccountActive } from "@/server/accounts";
 import { run } from "@/server/action";
+import { UserError } from "@/server/errors";
 import { requireUser } from "@/server/guard";
+import { saveIntern, setAssignments } from "@/server/organization";
 
 export async function createAccountAction(data: FormData) {
   const admin = await requireUser("admin");
@@ -29,4 +32,44 @@ export async function setActiveAction(userId: string, active: boolean) {
 export async function resetPasswordAction(userId: string) {
   const admin = await requireUser("admin");
   return run(() => resetPassword(admin.id, userId));
+}
+
+const scheduleJson = z.string().transform((text, context) => {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    context.addIssue("JSON inválido");
+    return z.NEVER;
+  }
+}).pipe(z.array(z.object({ weekday: z.number(), startTime: z.string(), endTime: z.string() })).max(50));
+
+export async function saveInternAction(userId: string, data: FormData) {
+  const admin = await requireUser("admin");
+  const result = await run(async () => {
+    const schedule = scheduleJson.safeParse(data.get("schedule"));
+    if (!schedule.success) throw new UserError("Revisa los días y las horas del horario.");
+    const tolerance = String(data.get("toleranceMinutes") ?? "").trim();
+    await saveIntern(admin.id, {
+      userId,
+      areaId: String(data.get("areaId") ?? ""),
+      career: String(data.get("career") ?? ""),
+      startDate: String(data.get("startDate") ?? ""),
+      endDate: String(data.get("endDate") ?? "") || undefined,
+      toleranceMinutes: tolerance ? Number(tolerance) : NaN,
+      schedule: schedule.data,
+    });
+  });
+  revalidatePath("/admin/cuentas", "layout");
+  return result;
+}
+
+export async function setAssignmentsAction(assigneeId: string, data: FormData) {
+  const admin = await requireUser("admin");
+  const result = await run(() =>
+    setAssignments(admin.id, assigneeId, {
+      internIds: data.getAll("internId").map(String), areaIds: data.getAll("areaId").map(String),
+    }),
+  );
+  revalidatePath("/admin/cuentas", "layout");
+  return result;
 }

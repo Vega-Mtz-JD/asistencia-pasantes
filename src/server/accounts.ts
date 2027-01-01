@@ -8,7 +8,7 @@ import { account, session, user } from "@/db/schema";
 import { ROLES, type Role } from "@/lib/roles";
 import { logAudit } from "./audit";
 import { auth } from "./auth";
-import { UserError } from "./errors";
+import { UserError, violates } from "./errors";
 import type { SessionUser } from "./guard";
 
 export type AccountRow = Omit<SessionUser, "mustChangePassword">;
@@ -23,11 +23,6 @@ const accountInput = z.object({
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
 const temporaryPasswordOf = (length = 14) =>
   Array.from({ length }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
-
-const UNIQUE_VIOLATION = "23505";
-export const isUniqueViolation = (error: unknown) =>
-  error instanceof Error &&
-  (error.cause as { code?: string } | undefined)?.code === UNIQUE_VIOLATION;
 
 export async function createAccount(
   actorId: string | null,
@@ -50,7 +45,7 @@ export async function createAccount(
       return { userId, temporaryPassword };
     });
   } catch (error) {
-    if (isUniqueViolation(error)) throw new UserError("Ya existe una cuenta con ese correo.");
+    if (violates(error, "unique")) throw new UserError("Ya existe una cuenta con ese correo.");
     throw error;
   }
 }

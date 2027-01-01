@@ -15,6 +15,13 @@
       "when": 1798773146056,
       "tag": "0001_historial_inalterable",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798773936878,
+      "tag": "0002_areas_sin_repetir",
+      "breakpoints": true
     }
   ]
 }
