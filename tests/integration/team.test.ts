@@ -1,4 +1,6 @@
 import { beforeEach, expect, test } from "vitest";
+import { db } from "@/db";
+import { corrections, marks } from "@/db/schema";
 import { setAccountActive } from "@/server/accounts";
 import { mark } from "@/server/attendance";
 import { requestCorrection } from "@/server/corrections";
@@ -36,7 +38,7 @@ async function setup() {
   return { admin, eva, oto, ana, luis, work, press };
 }
 
-test("resume hoy, la semana, las horas del mes y lo que falta revisar", async () => {
+test("resume hoy, el mes, las horas del mes y lo que falta revisar", async () => {
   const { admin, eva, ana, luis, work, press } = await setup();
   await work(ana, 4);
   await work(luis, 4);
@@ -46,12 +48,17 @@ test("resume hoy, la semana, las horas del mes y lo que falta revisar", async ()
   await press(ana, "in", on(7, "08:10"));
 
   const team = await getTeam(admin, now);
-  expect(team.people.map(({ week, ...person }) => [person, week.map((day) => day.state)])).toEqual([
-    [{ internId: ana, name: "Ana", areaName: "Sistemas", today: "in", at: "08:10", acceptedHours: 4, toReview: 1 },
+  expect(team.people.map(({ month, ...person }) => [person, month.slice(3, 8).map((day) => day.state)])).toEqual([
+    [{ internId: ana, name: "Ana", areaName: "Sistemas", today: "in", at: "08:10", acceptedHours: 4, toReview: 1,
+      segments: [{ start: "08:10", end: null, minutes: null }] },
       ["accepted", "review", "holiday", null, null]],
-    [{ internId: luis, name: "Luis", areaName: "Archivo", today: "waiting", at: null, acceptedHours: 0, toReview: 2 },
+    [{ internId: luis, name: "Luis", areaName: "Archivo", today: "waiting", at: null, acceptedHours: 0, toReview: 2, segments: [] },
       ["review", "empty", "holiday", null, null]],
   ]);
+  for (const { month } of team.people) {
+    expect(month).toHaveLength(31);
+    expect([month[0].date, month[30].date]).toEqual(["2027-01-01", "2027-01-31"]);
+  }
   expect(team.attendance).toEqual([
     { date: "2027-01-04", present: 2, expected: 2 }, { date: "2027-01-05", present: 1, expected: 2 },
     { date: "2027-01-07", present: 1, expected: 2 },
@@ -88,12 +95,14 @@ test("el calendario del equipo no muestra notas ni días anteriores que nadie en
   expect((await first()).days[0]).toMatchObject({ state: "review", filledLater: true });
 });
 
-test("un sábado aparece en la semana solo si alguien lo trabajó, y un inactivo conserva su calendario", async () => {
-  const { admin, ana, luis, work } = await setup();
-  const week = async () => (await getTeam(admin, on(10))).people[0].week.map((day) => day.date.slice(8));
-  expect(await week()).toEqual(["04", "05", "06", "07", "08"]);
-  await work(luis, 9);
-  expect(await week()).toEqual(["04", "05", "06", "07", "08", "09"]);
+test("los tramos de hoy no cuentan una marca anulada, y un inactivo conserva su calendario", async () => {
+  const { admin, ana, press } = await setup();
+  await press(ana, "in", on(7, "08:10"));
+  const [{ workdayId }] = await db.select().from(marks);
+  const [correction] = await db.insert(corrections)
+    .values({ workdayId, proposed: [], reason: "x", status: "accepted", createdAt: now }).returning();
+  await db.update(marks).set({ voidedBy: correction.id });
+  expect((await getTeam(admin, now)).people[0].segments).toEqual([]);
   await setAccountActive(admin, ana, false, on(10));
   expect((await getTeam(admin, on(10))).people.map((person) => person.name)).toEqual(["Luis"]);
   expect((await getTeamCalendar(admin, ana, "2027-01", on(10)))?.name).toBe("Ana");

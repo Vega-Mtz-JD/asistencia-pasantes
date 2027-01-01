@@ -82,10 +82,12 @@ function Account({ user, className }: { user: SessionUser; className: string }) 
 }
 
 /** Marco de las pantallas privadas: menú al costado o abajo, encabezado y contenido. */
-export function AppShell({ user, title, hero, children }: {
+export function AppShell({ user, title, summary, hero, children }: {
   user: SessionUser;
   /** Título de la franja. */
   title?: string;
+  /** Cifras o acciones debajo del título. */
+  summary?: React.ReactNode;
   /** Encabezado propio, en lugar de la franja. Debe traer su h1. */
   hero?: React.ReactNode;
   children?: React.ReactNode;
@@ -110,6 +112,7 @@ export function AppShell({ user, title, hero, children }: {
           <header className="relative isolate overflow-hidden px-5 pt-10 pb-10 text-white sm:px-10 sm:pt-14 print:hidden">
             <Mountain place="strip" hour={hour} />
             <h1 data-on-photo="large" className="max-w-6xl text-3xl font-semibold text-balance break-words sm:text-4xl">{title}</h1>
+            {summary}
           </header>
         )}
         {children && <main className="w-full max-w-6xl flex-1 px-5 py-8 sm:px-10">{children}</main>}

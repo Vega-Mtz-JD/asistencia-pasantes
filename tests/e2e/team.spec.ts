@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { assignments, workdays } from "@/db/schema";
+import { areas, assignments, interns, marks, schedules, user, workdays } from "@/db/schema";
 import type { Role } from "@/lib/roles";
-import { formatDay } from "@/lib/time";
+import { formatDay, laPazDate } from "@/lib/time";
 import { db, enter, expectNoSidewaysScroll, onlySeededDays, pastMonth, resetDb, seedAccount, seedDay, seedIntern } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
@@ -64,4 +64,53 @@ test("administrador: todos y horas por área; otros roles no entran", async ({ p
   await other.goto(`/equipo/${ana.userId}`);
   await expect(other).toHaveURL("/sin-permiso");
   await other.close();
+});
+
+test("la tabla del mes se lee por filas", async ({ page }) => {
+  const { ana, viewer } = await setup("supervisor");
+  const today = laPazDate(new Date());
+  const [day] = await db.insert(workdays).values({ internId: ana.userId, date: today, status: "accepted", halfDays: 2 }).returning();
+  await db.insert(marks).values({ workdayId: day.id, kind: "in", markedAt: new Date(), requestId: crypto.randomUUID() });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await enter(page, viewer);
+  const table = main(page).getByRole("table", { name: /^Días de cada pasante en / });
+  const row = table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: /Ana/ }) });
+  await expect(row.getByRole("rowheader")).toContainText("Área de Ana");
+  await expect(row.getByRole("cell", { name: "Aceptado" })).toHaveCount(1);
+  await expect(row).toContainText("8 h");
+  await expect(table.getByRole("columnheader", { name: formatDay(today) })).toHaveCount(1);
+  await expect(page.getByRole("banner")).toContainText(/8 h\s*aceptadas/);
+});
+
+test("sin pasantes explica qué hacer", async ({ page }) => {
+  await enter(page, await seedAccount("admin", "Zoe"));
+  await expect(main(page).getByRole("link", { name: /^Cuentas/ })).toBeVisible();
+  await expect(main(page).getByRole("table")).toHaveCount(0);
+  await expectNoSidewaysScroll(page);
+});
+
+test("con 40 pasantes la página no se desplaza a los lados ni se hace interminable", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const viewer = await seedAccount("admin", "Zoe");
+  const [area] = await db.insert(areas).values({ name: "Unidad de Tecnologías de Información y Comunicación", floor: "2" }).returning();
+  const people = Array.from({ length: 40 }, (_, i) => ({
+    id: crypto.randomUUID(), name: `Maximiliano Fernando Villavicencio Quisbert ${String(i).padStart(2, "0")}`,
+    email: `p${i}@ejemplo.test`, role: "intern" as const,
+  }));
+  await db.insert(user).values(people);
+  await db.insert(interns).values(people.map(({ id }) => ({ userId: id, areaId: area.id, career: "x", startDate: laPazDate(new Date()) })));
+  await db.insert(schedules).values(people.flatMap(({ id }) => [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+    internId: id, weekday, startTime: "08:00", endTime: "12:00",
+  }))));
+  await enter(page, viewer);
+  await expectNoSidewaysScroll(page);
+  const links = main(page).getByRole("link", { name: /^Ver calendario de/ });
+  await expect(links).toHaveCount(12);
+  await main(page).getByRole("button", { name: "Ver los 40 pasantes" }).click();
+  await expect(links).toHaveCount(40);
+  await expectNoSidewaysScroll(page);
+  for (const width of [768, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expectNoSidewaysScroll(page);
+  }
 });

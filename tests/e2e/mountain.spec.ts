@@ -2,7 +2,8 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { SCENE, sceneAt, SCENES } from "@/lib/scene";
 import { laPazHour } from "@/lib/time";
-import { enter, expectNoSidewaysScroll, resetDb, seedIntern } from "./helpers";
+import { assignments } from "@/db/schema";
+import { db, enter, expectNoSidewaysScroll, resetDb, seedAccount, seedIntern } from "./helpers";
 
 const laptop = { width: 1440, height: 900 };
 const phone = { width: 360, height: 640 };
@@ -110,8 +111,15 @@ for (const [name, size] of Object.entries({ laptop, phone }))
       }
     };
     await check("/ingresar");
-    await enter(page, await seedIntern("Ana"));
+    const ana = await seedIntern("Ana");
+    await enter(page, ana);
     await expectNoSidewaysScroll(page);
     await check("/inicio");
     await check("/mi-qr");
+    const eva = await seedAccount("supervisor", "Eva");
+    await db.insert(assignments).values({ assigneeId: eva.userId, internId: ana.userId });
+    await page.context().clearCookies();
+    await enter(page, eva);
+    await expect(page.getByText("están ahora")).toBeVisible();
+    await check("/inicio");
   });
