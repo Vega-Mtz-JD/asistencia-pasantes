@@ -29,3 +29,9 @@ export async function expectNoSidewaysScroll(page: Page) {
   ]);
   expect(content).toBeLessThanOrEqual(screen);
 }
+
+/** Ingresa y espera a estar dentro, para poder cambiar de página enseguida. */
+export async function enter(page: Page, credentials: { email: string; password: string }) {
+  await signIn(page, credentials);
+  await expect(page).toHaveURL("/inicio");
+}

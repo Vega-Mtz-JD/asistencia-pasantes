@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { signOut } from "@/app/session-actions";
 import { NavLink } from "@/components/nav-link";
 import { Sky } from "@/components/sky";
@@ -19,6 +20,9 @@ const MENU: Record<Role, { href: string; label: string }[]> = {
   intern: [HOME],
 };
 
+const headerButton =
+  "inline-block rounded-full border border-white/50 px-3.5 py-1.5 text-sm font-medium outline-none hover:bg-white/15 focus-visible:ring-3 focus-visible:ring-[#ffd68a]";
+
 /** Marco de las pantallas privadas: cielo arriba y fondo liso para trabajar. */
 export function AppShell({
   user,
@@ -39,11 +43,14 @@ export function AppShell({
               <p className="font-semibold">{user.name}</p>
               <p className="text-sm">{ROLE_LABELS[user.role]}</p>
             </div>
-            <form action={signOut}>
-              <button className="rounded-full border border-white/50 px-3.5 py-1.5 text-sm font-medium outline-none hover:bg-white/15 focus-visible:ring-3 focus-visible:ring-[#ffd68a]">
-                Cerrar sesión
-              </button>
-            </form>
+            <div className="flex flex-wrap gap-2">
+              {!user.mustChangePassword && (
+                <Link href="/cambiar-clave" className={headerButton}>Contraseña</Link>
+              )}
+              <form action={signOut}>
+                <button className={headerButton}>Cerrar sesión</button>
+              </form>
+            </div>
             {!user.mustChangePassword && MENU[user.role].length > 1 && (
               <nav aria-label="Principal" className="-mx-1 flex w-full gap-1 overflow-x-auto p-1">
                 {MENU[user.role].map(({ href, label }) => (
