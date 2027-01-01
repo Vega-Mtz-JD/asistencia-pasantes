@@ -52,9 +52,9 @@ Cada día tiene el color de su estado: aceptado, en revisión, por corregir, sin
 
 ## Avisos e informes
 
-![Inicio del administrador: gráficos del equipo, cómo va cada pasante y qué conviene mirar](docs/capturas/inicio.png)
+![Inicio del administrador: el mes del equipo en colores, quién está hoy y qué conviene mirar](docs/capturas/inicio.png)
 
-El inicio muestra las horas aceptadas del mes, la asistencia de la semana y una fila por pasante: si llegó hoy, cómo va su semana y cuánto falta revisar. **Ver calendario** abre su mes. **Para mirar** reúne pistas de los días sin cerrar: sin registro, sin salida, lejos de la oficina, atrasos, un mismo celular usado por dos pasantes y días que esperan revisión hace más de una semana. Al revisar el día, el aviso se va.
+El inicio muestra quién está ahora, los días por revisar y las horas aceptadas. Debajo, el mes completo con una fila por pasante: cada cuadro es un día con el color de su estado, y el nombre abre su calendario. **Para mirar** reúne pistas de los días sin cerrar: sin registro, sin salida, lejos de la oficina, atrasos, un mismo celular usado por dos pasantes y días que esperan revisión hace más de una semana. Al revisar el día, el aviso se va.
 
 ![Informe de un mes, con descarga en PDF y Excel](docs/capturas/informes.png)
 
@@ -117,7 +117,22 @@ Abre http://localhost:3000 e ingresa con la contraseña temporal que mostró el 
 - **Un solo cálculo para todo:** la pantalla, el PDF y el Excel usan la misma función (`src/lib/report.ts`), así que no pueden dar números distintos.
 - **Los avisos no se guardan:** se calculan al abrir, y no hace falta un botón para descartarlos.
 - **Los archivos no quedan en el servidor:** se generan al pedirlos.
-- **El cielo sigue la hora de La Paz,** y una prueba asegura que el texto se lea a cualquier hora.
+- **El fondo sigue la hora y el clima de La Paz.** Una prueba asegura que el texto se lea sobre los ocho fondos. Si el clima no responde, se ve despejado, sin espera.
+- **El movimiento es opcional:** se detiene si el dispositivo pide menos movimiento.
+
+## Fondos
+
+Las ocho vistas del Illimani están en `public/fondos/`, cada una en dos capas: el cielo y la montaña, para que la hora pase por detrás de la cumbre. La hora a la que cambia cada una está en `src/lib/scene.ts`.
+
+Para cambiar un fondo, pon en una carpeta las ocho imágenes, con el mismo encuadre y los nombres que usa el script. Si una no calza con las demás, el script avisa y se ajusta en su tabla `FIT`.
+
+```bash
+node scripts/fondos.mjs carpeta-con-las-imagenes
+```
+
+El clima viene de [Open-Meteo](https://open-meteo.com/), gratis para uso no comercial. Solo se le pregunta por la ciudad, sin datos de nadie. Se apaga con `WEATHER=off`.
+
+**Licencias:** los fondos derivan de [La Paz Skyline](https://commons.wikimedia.org/wiki/File:La_Paz_Skyline.jpg), de EEJCC, con licencia [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.es). La luz y el clima se cambiaron con inteligencia artificial, y los archivos de `public/fondos/` conservan esa licencia. Los datos del clima son [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es). La aplicación lo muestra en **Créditos de las fotos**.
 
 ## Pruebas
 
