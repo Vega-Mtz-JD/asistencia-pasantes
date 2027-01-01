@@ -26,7 +26,9 @@ test("cada aviso con su texto, primero el que más importa", () => {
 test("varios días del mismo tipo son un solo aviso", () => {
   expect(texts([day(4, late), day(5, late), day(6, late)])).toEqual(["Llegó después de su horario 3 días."]);
   expect(texts([day(4, { sharedWith: ["Luis", "otro pasante"] }), day(5, { sharedWith: ["Luis"] })]))
-    .toEqual(["Marcó con el mismo celular o computadora que Luis y otro pasante 2 días. Puede ser prestado."]);
+    .toEqual(["Marcó con el mismo celular o computadora que Luis (2 días) y otro pasante (1 día). Puede ser prestado."]);
+  expect(texts([day(4, { sharedWith: ["Luis", "Beto"] }), day(5, { sharedWith: ["Luis", "Beto"] })]))
+    .toEqual(["Marcó con el mismo celular o computadora que Luis y Beto 2 días. Puede ser prestado."]);
 });
 
 test("un día que no se lo esperaba no avisa que falta el registro", () => {

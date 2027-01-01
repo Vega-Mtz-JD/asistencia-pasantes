@@ -57,6 +57,7 @@ test("supervisor en el celular: menú, mes, totales y detalle", async ({ page })
 
   await main(page).getByRole("link", { name: "Ana" }).filter({ visible: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Ana" })).toBeVisible();
+  await expect(main(page)).toContainText(`Revisado hasta el ${formatDay(date(7))}`);
   await expectWeek(page);
   const five = main(page).getByRole("listitem").filter({ hasText: formatDay(date(5)) });
   await expect(five).toContainText("08:20 a 12:00");

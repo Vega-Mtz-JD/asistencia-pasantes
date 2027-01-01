@@ -10,6 +10,7 @@ import { listAlerts } from "@/server/alerts";
 import { requireUser, type SessionUser } from "@/server/guard";
 import { needsNotice } from "@/server/notice";
 import { listReviewable } from "@/server/review";
+import { explainEmpty } from "@/server/scope";
 import { getTodayPanel } from "@/server/today";
 import { toQuery } from "@/app/informes/query";
 import { HOW_TO_SCAN } from "@/app/verificar/how-to-scan";
@@ -70,9 +71,7 @@ async function Overview({ user }: { user: SessionUser }) {
         </div>
       )}
       {role !== "admin" && today.length === 0 && people.length === 0 && (
-        <p className="max-w-prose text-lg">
-          Todavía no tienes pasantes asignados. Pide al administrador que te los asigne.
-        </p>
+        <p className="max-w-prose text-lg">{await explainEmpty(id)}</p>
       )}
       <ul className="divide-y border-y">
         {sections.map(([href, label, description]) => (

@@ -176,3 +176,28 @@ test("solo el pasante abre sus días", async ({ page }) => {
   await page.goto(`/asistencia/${date(5)}`);
   await expect(page).toHaveURL("/sin-permiso");
 });
+
+test("retira una corrección mal pedida y pide otra, también con teclado", async ({ page }) => {
+  const { ana, day } = await setup();
+  await enter(page, ana);
+  await page.goto(`/asistencia/${date(6)}`);
+  await button(page, "Corregir las horas").press("Enter");
+  await expect(main(page).getByLabel("Llegada 1")).toBeFocused();
+  await button(page, "Agregar tramo").press("Enter");
+  await expect(main(page).getByLabel("Llegada 2")).toBeFocused();
+  await button(page, "Quitar tramo 2").press("Enter");
+  await expect(main(page).getByRole("heading", { name: "Cómo debió quedar" })).toBeFocused();
+  await button(page, "Cancelar").press("Enter");
+  await expect(button(page, "Corregir las horas")).toBeFocused();
+  await button(page, "Corregir las horas").press("Enter");
+  await main(page).getByLabel("Salida 1").fill("21:10");
+  await main(page).getByLabel("Motivo").fill("Olvidé la salida");
+  await button(page, "Pedir corrección").press("Enter");
+  await expect(main(page).getByRole("status")).toBeFocused();
+  await button(page, "Retirar la corrección").press("Enter");
+  await expect(main(page).getByRole("status")).toHaveText("Corrección retirada.");
+  await expect(main(page).getByRole("status")).toBeFocused();
+  await expect(main(page).getByText("Pediste corregir este día")).toHaveCount(0);
+  await expect(button(page, "Corregir las horas")).toBeVisible();
+  expect((await day(6)).correction).toMatchObject({ status: "withdrawn" });
+});

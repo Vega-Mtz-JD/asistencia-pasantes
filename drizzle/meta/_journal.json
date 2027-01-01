@@ -78,6 +78,13 @@
       "when": 1798819855485,
       "tag": "0010_aviso",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798820074819,
+      "tag": "0011_correccion_retirada",
+      "breakpoints": true
     }
   ]
 }

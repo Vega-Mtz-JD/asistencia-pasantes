@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { db } from "@/db";
 import { auditLogs, corrections, marks, workdays } from "@/db/schema";
 import { getMonth, getToday, mark } from "@/server/attendance";
-import { decideCorrection, requestCorrection, respond } from "@/server/corrections";
+import { decideCorrection, requestCorrection, respond, withdrawCorrection } from "@/server/corrections";
 import { saveArea, saveHoliday, saveIntern, setAssignments } from "@/server/organization";
 import { acceptAll, decide, getOwnDay, getReview, listReviewable } from "@/server/review";
 import { verify } from "@/server/verifications";
@@ -224,5 +224,55 @@ describe("lo que ve el pasante", () => {
     await saveHoliday(admin, { date: "2027-01-06", name: "Reyes" });
     expect(await day(6)).toMatchObject({ status: "observed", holiday: "Reyes" });
     expect((await day(5)).holiday).toBeNull();
+  });
+});
+
+describe("retirar una corrección", () => {
+  const GONE = "Esta corrección ya se resolvió.";
+
+  test("queda guardada como retirada y deja pedir otra", async () => {
+    const { ana, eva, ask, day } = await setup();
+    await ask(5, full);
+    const { correction, version } = await day(5);
+    await withdrawCorrection(ana, correction!.id, monday);
+    expect(await day(5)).toMatchObject({
+      status: "pending", version: version + 1, corrected: false, correction: { status: "withdrawn" },
+    });
+    await expect(withdrawCorrection(ana, correction!.id, monday)).rejects.toThrow(GONE);
+    await expect(decideCorrection(eva, correction!.id, { accept: true }, monday)).rejects.toThrow(GONE);
+    await ask(5, [{ start: "08:00", end: "11:00" }]);
+    expect(await db.$count(corrections)).toBe(2);
+    const logs = (await db.select().from(auditLogs)).filter((log) => log.action === "correction.withdraw");
+    expect(logs).toMatchObject([{ actorId: ana, entityId: correction!.id }]);
+  });
+
+  test("no retira la de otra persona ni una ya resuelta", async () => {
+    const { ana, eva, ask, day } = await setup();
+    await ask(5, full);
+    const { id } = (await day(5)).correction!;
+    await expect(withdrawCorrection("otro", id, monday)).rejects.toThrow(GONE);
+    await decideCorrection(eva, id, { accept: true }, monday);
+    await expect(withdrawCorrection(ana, id, monday)).rejects.toThrow(GONE);
+    expect((await day(5)).correction).toMatchObject({ status: "accepted" });
+  });
+
+  test("retirar y aceptar a la vez deja un solo resultado", async () => {
+    const { ana, eva, ask, day } = await setup();
+    await ask(5, full);
+    const { id } = (await day(5)).correction!;
+    const both = await Promise.allSettled([
+      withdrawCorrection(ana, id, monday), decideCorrection(eva, id, { accept: true }, monday),
+    ]);
+    expect(both.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    const five = await day(5);
+    expect(five.corrected).toBe(both[1].status === "fulfilled");
+    expect(five.complete).toBe(five.corrected);
+  });
+
+  test("un domingo pedido por error deja de mostrarse", async () => {
+    const { ana, ask, day } = await setup();
+    await ask(10, full);
+    await withdrawCorrection(ana, (await day(10)).correction!.id, monday);
+    expect(await day(10)).toBeUndefined();
   });
 });

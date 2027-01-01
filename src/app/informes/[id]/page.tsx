@@ -33,7 +33,12 @@ export default async function InternReportPage({ params, searchParams }: PagePro
     <AppShell user={user} title={row.name}>
       <div className="grid gap-8">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-          <p className="text-lg">{row.areaName}{!row.active && ", cuenta inactiva"}</p>
+          <div>
+            <p className="text-lg">{row.areaName}{!row.active && ", cuenta inactiva"}</p>
+            <p className="text-muted-foreground">
+              {row.reviewedThrough ? `Revisado hasta el ${formatDay(row.reviewedThrough)}` : "Sin días revisados"}
+            </p>
+          </div>
           <div className="flex flex-wrap gap-x-6 gap-y-2">
             <Link href={`/informes?${toQuery(range)}`} className={linkStyle}>Volver a informes</Link>
             {user.role === "supervisor" && <Link href={`/revision/${id}`} className={linkStyle}>Revisar</Link>}

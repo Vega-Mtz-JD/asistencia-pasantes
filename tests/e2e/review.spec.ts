@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { assignments, workdays } from "@/db/schema";
+import { assignments, user, workdays } from "@/db/schema";
 import { formatDay } from "@/lib/time";
 import { decideCorrection, respond } from "@/server/corrections";
 import { createQr } from "@/server/qr";
@@ -185,13 +185,14 @@ test("al escanear, el asignado trae su revisión y el ajeno solo verificar", asy
   await enter(page, eva);
   await page.goto(createQr(beto.userId).url);
   await expect(main(page).getByText("Beto todavía no marcó hoy.")).toBeVisible();
+  await expect(main(page).getByText("No está asignado a ti: solo puedes verificarlo.")).toBeVisible();
   await expect(button(page, "Aceptar todo")).toHaveCount(0);
   await page.goto(createQr(ana.userId).url);
   await button(page, "Aceptar todo").click();
   await button(page, "Sí, aceptar").click();
   await expect(main(page).getByText("3 días aceptados.")).toBeVisible();
   await page.goto(`/revision/${beto.userId}`);
-  await expect(page.getByText("No encontramos esa página")).toBeVisible();
+  await expect(main(page).getByText("Este pasante no está asignado a ti.")).toBeVisible();
 });
 
 test("otros roles no revisan, y sin asignados se explica", async ({ page, browser, baseURL }) => {
@@ -230,4 +231,51 @@ test("la revisión abierta con el QR sigue después de 10 minutos", async ({ pag
   await expect(main(page).getByText("3 días aceptados.")).toBeVisible();
   await expect(main(page).getByRole("listitem")).toHaveCount(2);
   await expect(main(page).getByText("Pasó mucho tiempo. Escanea el QR de nuevo para verificar.")).toBeVisible();
+});
+
+test("si le quitan al pasante mientras revisa, lo dice y deja volver", async ({ page }) => {
+  const { ana, eva } = await setup();
+  await enter(page, eva);
+  await page.goto(`/revision/${ana.userId}`);
+  await button(page, "Aceptar todo").click();
+  await db.delete(assignments).where(eq(assignments.assigneeId, eva.userId));
+  await button(page, "Sí, aceptar").click();
+  await expect(main(page).getByText("Este pasante no está asignado a ti.")).toBeVisible();
+  await expect(page.getByText("Ana")).toHaveCount(0);
+  await main(page).getByRole("link", { name: "Volver a la revisión" }).click();
+  await expect(page).toHaveURL("/revision");
+});
+
+test("con todos sus asignados inactivos no dice que le faltan asignaciones", async ({ page }) => {
+  const { ana, eva, days } = await setup();
+  await decide(eva.userId, ana.userId, (await days()).filter((day) => day.marks.length), { decision: "accept" });
+  await decide(eva.userId, ana.userId, await days(), { decision: "absent" });
+  await db.update(user).set({ active: false }).where(eq(user.id, ana.userId));
+  await enter(page, eva);
+  const text = "Tus pasantes asignados ya no tienen la cuenta activa. Sus días siguen en Informes.";
+  await expect(main(page).getByText(text)).toBeVisible();
+  await page.goto("/revision");
+  await expect(main(page).getByText(text)).toBeVisible();
+});
+
+test("con teclado, el foco queda donde se estaba trabajando", async ({ page }) => {
+  const { ana, eva } = await setup();
+  await enter(page, eva);
+  await page.goto(`/revision/${ana.userId}`);
+  await button(page, "Aceptar todo").press("Enter");
+  await expect(main(page).getByText("Se aceptarán 3 días.")).toBeFocused();
+  await button(page, "Cancelar").press("Enter");
+  await expect(main(page).getByRole("heading", { name: "Por revisar" })).toBeFocused();
+  await button(page, `Observar, ${formatDay(date(7))}`).press("Enter");
+  await expect(main(page).getByLabel("Motivo")).toBeFocused();
+  await button(page, "Cancelar").press("Enter");
+  await expect(main(page).getByText("1 día elegido")).toBeFocused();
+  await button(page, "Quitar selección").press("Enter");
+  await expect(main(page).getByRole("heading", { name: "Por revisar" })).toBeFocused();
+  await askCorrection(ana.userId, date(8), [{ start: "08:00", end: "11:30" }], "Olvidé la salida");
+  await page.reload();
+  await button(page, `Rechazar, ${formatDay(date(8))}`).press("Enter");
+  await expect(main(page).getByLabel("Comentario (opcional)")).toBeFocused();
+  await button(page, "Cancelar").press("Enter");
+  await expect(main(page).getByRole("heading", { name: formatDay(date(8)) })).toBeFocused();
 });

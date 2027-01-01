@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import type { Proposed } from "@/lib/correction";
 import { run } from "@/server/action";
-import { requestCorrection, respond } from "@/server/corrections";
+import { requestCorrection, respond, withdrawCorrection } from "@/server/corrections";
 import { requireUser } from "@/server/guard";
 import type { DayRef } from "@/server/review";
 
@@ -24,4 +24,8 @@ export async function requestCorrectionAction(
   input: { proposed: Proposed; reason: string; version: number | null },
 ) {
   return asIntern((id) => requestCorrection(id, date, input));
+}
+
+export async function withdrawCorrectionAction(correctionId: string) {
+  return asIntern((id) => withdrawCorrection(id, correctionId));
 }

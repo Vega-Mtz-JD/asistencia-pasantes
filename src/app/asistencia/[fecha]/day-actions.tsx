@@ -1,46 +1,56 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { FormError, TextField } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import { attempt } from "@/hooks/use-form-action";
 import { validateProposed, type Proposed } from "@/lib/correction";
 import type { ActionResult } from "@/server/action";
 import type { DayRef } from "@/server/review";
-import { requestCorrectionAction, respondAction } from "./actions";
+import { requestCorrectionAction, respondAction, withdrawCorrectionAction } from "./actions";
 import { CorrectionForm } from "./correction-form";
 
 /** Lo que el pasante puede hacer con un día: responder una pregunta o pedir que se corrija. */
-export function DayActions({ date, version, question, current, canCorrect }: {
+export function DayActions({ date, version, question, current, asked, canCorrect }: {
   date: string;
   /** Versión del día en pantalla, o null si no hay registro. */
   version: number | null;
   /** El día, si su supervisor preguntó por él. */
   question: DayRef | null;
   current: Proposed;
+  /** La corrección que espera respuesta y todavía puede retirar. */
+  asked: string | null;
   canCorrect: boolean;
 }) {
   const [correcting, setCorrecting] = useState(false);
   const [message, setMessage] = useState<string>();
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const status = useRef<HTMLDivElement>(null);
+  /** Al cancelar, el foco vuelve al botón que abrió el formulario. */
+  const [returning, setReturning] = useState(false);
 
   const send = (action: () => Promise<ActionResult<void>>, done: string) =>
     startTransition(async () => {
       const result = await attempt(action);
       setError(result.ok ? null : result.error);
       setMessage(result.ok ? done : undefined);
-      if (result.ok) setCorrecting(false);
+      if (!result.ok) return;
+      setCorrecting(false);
+      setReturning(false);
+      // El botón que se tocó ya no está: sin esto el foco se pierde.
+      status.current?.focus();
     });
 
   return (
     <div className="grid gap-6">
-      <div role="status" className={message ? "rounded-lg bg-secondary px-4 py-3" : "sr-only"}>{message}</div>
+      <div ref={status} tabIndex={-1} role="status" className={message ? "rounded-lg bg-secondary px-4 py-3" : "sr-only"}>{message}</div>
       {correcting && canCorrect ? (
         <CorrectionForm
           current={current} pending={pending} error={error}
           onCancel={() => {
             setCorrecting(false);
+            setReturning(true);
             setError(null);
           }}
           onSubmit={(proposed, reason) => {
@@ -68,10 +78,19 @@ export function DayActions({ date, version, question, current, canCorrect }: {
             </form>
           )}
           <FormError>{error}</FormError>
+          {asked && (
+            <div className="grid justify-items-start gap-2 border-t pt-5">
+              <p className="text-muted-foreground">¿Te equivocaste? Retírala y podrás pedir otra.</p>
+              <Button variant="outline" className="h-11 px-5" disabled={pending}
+                onClick={() => send(() => withdrawCorrectionAction(asked), "Corrección retirada.")}>
+                Retirar la corrección
+              </Button>
+            </div>
+          )}
           {canCorrect && (
             <div className="grid justify-items-start gap-2 border-t pt-5">
               <p className="text-muted-foreground">¿Las horas están mal? Propón cómo debió quedar el día.</p>
-              <Button variant="outline" className="h-11 px-5" disabled={pending} onClick={() => {
+              <Button variant="outline" className="h-11 px-5" disabled={pending} autoFocus={returning} onClick={() => {
                 setCorrecting(true);
                 setMessage(undefined);
                 setError(null);

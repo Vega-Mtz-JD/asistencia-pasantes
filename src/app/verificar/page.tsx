@@ -44,6 +44,9 @@ export default async function VerifyPage({ searchParams }: PageProps<"/verificar
             </p>
           </div>
         )}
+        {reviewedId && !review && scanned && (
+          <p className="text-muted-foreground">No está asignado a ti: solo puedes verificarlo.</p>
+        )}
         {review && <ReviewPanel key={`revision-${reviewedId}`} internId={reviewedId!} {...review} />}
       </div>
     </AppShell>

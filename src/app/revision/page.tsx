@@ -4,6 +4,7 @@ import { AppShell } from "@/components/app-shell";
 import { formatDay } from "@/lib/time";
 import { requireUser } from "@/server/guard";
 import { listReviewable } from "@/server/review";
+import { explainEmpty } from "@/server/scope";
 
 export const metadata: Metadata = { title: "Revisión" };
 
@@ -20,9 +21,7 @@ export default async function ReviewListPage() {
   return (
     <AppShell user={user} title="Revisión">
       {people.length === 0 ? (
-        <p className="max-w-prose text-lg">
-          Todavía no tienes pasantes asignados. Pide al administrador que te los asigne.
-        </p>
+        <p className="max-w-prose text-lg">{await explainEmpty(user.id)}</p>
       ) : (
         <ul className="divide-y border-y">
           {people.map((person) => (

@@ -187,3 +187,27 @@ export async function decideCorrection(
     });
   });
 }
+
+/** El pasante retira lo que pidió, mientras nadie lo resolvió. Queda guardado. */
+export async function withdrawCorrection(internId: string, correctionId: string, now = new Date()): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [day] = await tx
+      .select({ id: workdays.id, version: workdays.version })
+      .from(workdays)
+      .innerJoin(corrections, eq(corrections.workdayId, workdays.id))
+      .where(and(eq(corrections.id, correctionId), eq(workdays.internId, internId)))
+      // Solo el día, como al resolverla: así no se cruzan.
+      .for("no key update", { of: workdays });
+    const [withdrawn] = day ? await tx
+      .update(corrections)
+      .set({ status: "withdrawn", decidedAt: now })
+      .where(and(eq(corrections.id, correctionId), eq(corrections.status, "pending")))
+      .returning({ id: corrections.id }) : [];
+    if (!withdrawn) throw new UserError(RESOLVED);
+    await tx.update(workdays).set({ version: day.version + 1 }).where(eq(workdays.id, day.id));
+    await logAudit(tx, {
+      actorId: internId, action: "correction.withdraw", entity: "correction", entityId: correctionId,
+      before: { status: "pending" }, after: { status: "withdrawn" },
+    });
+  });
+}

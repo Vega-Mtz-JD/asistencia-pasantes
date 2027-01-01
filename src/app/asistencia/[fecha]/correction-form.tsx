@@ -15,7 +15,10 @@ export function CorrectionForm({ current, pending, error, onSubmit, onCancel }: 
   onSubmit: (proposed: Proposed, reason: string) => void;
   onCancel: () => void;
 }) {
-  const nextKey = useRef(current.length || 1);
+  /** Los tramos agregados después empiezan aquí. */
+  const firstAdded = current.length || 1;
+  const nextKey = useRef(firstAdded);
+  const heading = useRef<HTMLHeadingElement>(null);
   const [rows, setRows] = useState<Row[]>(() =>
     current.length
       ? current.map(({ start, end }, key) => ({ key, start, end: end ?? "" }))
@@ -35,17 +38,20 @@ export function CorrectionForm({ current, pending, error, onSubmit, onCancel }: 
         String(new FormData(event.currentTarget).get("reason")),
       );
     }}>
-      <h2 className="text-2xl font-semibold">Cómo debió quedar</h2>
+      <h2 ref={heading} tabIndex={-1} className="text-2xl font-semibold outline-none">Cómo debió quedar</h2>
       {rows.length === 0 && <p>Sin registro: se quitarán todas las horas de este día.</p>}
       {rows.map(({ key, start, end }, i) => (
         <fieldset key={key} className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
           <legend className="sr-only">Tramo {i + 1}</legend>
-          <Field label={`Llegada ${i + 1}`} type="time" value={start} autoFocus={i === 0}
+          <Field label={`Llegada ${i + 1}`} type="time" value={start} autoFocus={i === 0 || key >= firstAdded}
             onChange={(event) => change(key, { start: event.target.value })} />
           <Field label={`Salida ${i + 1}`} type="time" value={end}
             onChange={(event) => change(key, { end: event.target.value })} />
           <Button variant="ghost" className="col-span-2 h-11 justify-self-start px-3 sm:col-span-1"
-            onClick={() => setRows((all) => all.filter((row) => row.key !== key))}>
+            onClick={() => {
+              heading.current?.focus({ preventScroll: true });
+              setRows((all) => all.filter((row) => row.key !== key));
+            }}>
             Quitar tramo {i + 1}
           </Button>
         </fieldset>

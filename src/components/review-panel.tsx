@@ -19,6 +19,9 @@ import type { ReviewDay } from "@/server/review";
 /** Lo que la persona está por confirmar. Solo una cosa a la vez. */
 type Draft = { kind: "accept-all" } | { kind: "observe" } | { kind: "reopen" | "reject"; id: string };
 
+/** Lleva el foco a algo recién aparecido. Fuera del componente para que corra una sola vez. */
+const focusOnMount = (element: HTMLElement | null) => element?.focus();
+
 const keyOf = (day: ReviewDay) => `${day.id}:${day.version}`;
 const choices = (day: ReviewDay) =>
   awaitsCorrection(day) ? [] : allowedDecisions(day.status, { hasMarks: day.marks.length > 0 });
@@ -54,6 +57,10 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
   const common = selected.length
     ? choices(selected[0]).filter((decision) => selected.every((day) => choices(day).includes(decision)))
     : [];
+
+  const chosenText = useRef<HTMLParagraphElement>(null);
+  /** Sin mover la pantalla: el foco queda junto a lo que se estaba haciendo. */
+  const focusOn = (element: HTMLElement | null) => element?.focus({ preventScroll: true });
 
   const open = (next: Draft | null) => {
     setDraft(next);
@@ -137,7 +144,7 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
 
       {draft?.kind === "accept-all" && clear.length > 0 && (
         <div className="grid gap-3 rounded-lg bg-secondary px-5 py-4">
-          <p className="text-lg">{clear.length === 1 ? "Se aceptará 1 día." : `Se aceptarán ${clear.length} días.`}</p>
+          <p ref={focusOnMount} tabIndex={-1} className="text-lg outline-none">{clear.length === 1 ? "Se aceptará 1 día." : `Se aceptarán ${clear.length} días.`}</p>
           {days.some((day) => !isClosed(day.status) && !isClear(day)) && (
             <p className="text-muted-foreground">Los días distintos a su horario, sin registro, sin salida o con preguntas quedan para decidir aparte.</p>
           )}
@@ -145,7 +152,10 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
             <Button className="h-11 px-5" disabled={pending} onClick={acceptClear}>
               {pending ? "Aceptando…" : "Sí, aceptar"}
             </Button>
-            <Button variant="outline" className="h-11 px-5" disabled={pending} onClick={() => open(null)}>Cancelar</Button>
+            <Button variant="outline" className="h-11 px-5" disabled={pending} onClick={() => {
+              focusOn(heading.current);
+              open(null);
+            }}>Cancelar</Button>
           </div>
         </div>
       )}
@@ -184,7 +194,7 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
                   ) : <span className="w-5 shrink-0" />}
                   <div className="grid min-w-0 flex-1 gap-2">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-                      <h3 className="font-semibold first-letter:uppercase">{name}</h3>
+                      <h3 id={`dia-${day.id}`} tabIndex={-1} className="font-semibold outline-none first-letter:uppercase">{name}</h3>
                       {(month || day.status !== "pending") && (
                         <span className="text-muted-foreground">{REVIEW_LABELS[day.status]}</span>
                       )}
@@ -210,7 +220,10 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
                       <CommentForm
                         label={draft.kind === "reopen" ? "¿Por qué lo reabres?" : "Comentario (opcional)"}
                         submit={draft.kind === "reopen" ? "Reabrir día" : "Rechazar corrección"}
-                        pending={pending} error={error} onCancel={() => open(null)}
+                        pending={pending} error={error} onCancel={() => {
+                          focusOn(document.getElementById(`dia-${day.id}`));
+                          open(null);
+                        }}
                         onSubmit={(comment) =>
                           draft.kind === "reopen" ? choose([day], "reopen", { comment })
                             : correction && resolve(correction.id, false, comment)}
@@ -248,7 +261,7 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
 
       {selected.length > 0 && (
         <div className="sticky bottom-0 z-10 -mx-5 grid gap-4 border-t bg-card px-5 py-4 sm:mx-0 sm:rounded-t-lg sm:border-x">
-          <p className="font-medium">{plural(selected.length, "1 día elegido", "días elegidos")}</p>
+          <p ref={chosenText} tabIndex={-1} className="font-medium outline-none">{plural(selected.length, "1 día elegido", "días elegidos")}</p>
           {observing ? (
             <form className="grid gap-4" onSubmit={(event) => {
               event.preventDefault();
@@ -258,7 +271,7 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
                 reason: reason ? (reason as Reason) : undefined, comment: String(data.get("comment")),
               });
             }}>
-              <SelectField label="Motivo" name="reason" defaultValue="">
+              <SelectField label="Motivo" name="reason" defaultValue="" autoFocus>
                 <option value="">Elige uno</option>
                 {REASONS.map((reason) => <option key={reason} value={reason}>{REASON_LABELS[reason]}</option>)}
               </SelectField>
@@ -268,7 +281,10 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
                 <Button type="submit" className="h-11 px-5" disabled={pending}>
                   {pending ? "Enviando…" : "Enviar observación"}
                 </Button>
-                <Button variant="outline" className="h-11 px-5" disabled={pending} onClick={() => open(null)}>Cancelar</Button>
+                <Button variant="outline" className="h-11 px-5" disabled={pending} onClick={() => {
+                  focusOn(chosenText.current);
+                  open(null);
+                }}>Cancelar</Button>
               </div>
             </form>
           ) : (
@@ -280,7 +296,10 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
                 </Button>
               ))}
               {common.length === 0 && <p>Estos días no admiten una misma opción. Elige menos.</p>}
-              <Button variant="ghost" className="h-11 px-4" disabled={pending} onClick={() => setChosen(new Set())}>
+              <Button variant="ghost" className="h-11 px-4" disabled={pending} onClick={() => {
+                focusOn(heading.current);
+                setChosen(new Set());
+              }}>
                 Quitar selección
               </Button>
             </div>

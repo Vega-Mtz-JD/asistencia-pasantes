@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { MonthNav } from "@/components/month-nav";
 import { ReviewPanel } from "@/components/review-panel";
@@ -18,7 +17,14 @@ export default async function ReviewPage({ params, searchParams }: PageProps<"/r
   const { mes } = await searchParams;
   const month = mes === undefined ? undefined : readMonth(mes);
   const review = await getReview(user.id, id, month);
-  if (!review) notFound();
+  // Igual si no existe. También llega aquí quien lo estaba revisando cuando se lo quitaron.
+  if (!review)
+    return (
+      <AppShell user={user} title="Revisión">
+        <p className="mb-4 text-lg">Este pasante no está asignado a ti.</p>
+        <Link href="/revision" className={link}>Volver a la revisión</Link>
+      </AppShell>
+    );
 
   return (
     <AppShell user={user} title={review.name}>

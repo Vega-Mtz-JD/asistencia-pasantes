@@ -1,4 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
+import { db } from "@/db";
+import { interns } from "@/db/schema";
 import type { Role } from "@/lib/roles";
 
 /**
@@ -19,3 +21,10 @@ export const visibleTo = (viewerId: string, roles: Role[] = ["admin", "superviso
       ))
     )
 )`;
+
+/** Qué decir a quien no tiene ningún pasante activo para mirar. */
+export async function explainEmpty(viewerId: string): Promise<string> {
+  return (await db.$count(interns, visibleTo(viewerId)))
+    ? "Tus pasantes asignados ya no tienen la cuenta activa. Sus días siguen en Informes."
+    : "Todavía no tienes pasantes asignados. Pide al administrador que te los asigne.";
+}

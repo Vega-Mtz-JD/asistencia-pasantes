@@ -48,6 +48,7 @@ export default async function DayPage({ params }: PageProps<"/asistencia/[fecha]
           version={day?.version ?? null}
           question={day?.status === "observed" ? { id: day.id, version: day.version } : null}
           current={day?.segments.map(({ start, end }) => ({ start, end })) ?? []}
+          asked={day && !closed && awaitsCorrection(day) ? day.correction!.id : null}
           canCorrect={!isToday && !closed && !(day && awaitsCorrection(day))}
         />
       </div>

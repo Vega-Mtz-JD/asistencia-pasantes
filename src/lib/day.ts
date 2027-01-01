@@ -57,7 +57,7 @@ export function reviewedThrough(days: { date: string; status: ReviewStatus }[]):
   return (open === -1 ? days.at(-1) : days[open - 1])?.date ?? null;
 }
 
-export const CORRECTION_STATUSES = ["pending", "accepted", "rejected"] as const;
+export const CORRECTION_STATUSES = ["pending", "accepted", "rejected", "withdrawn"] as const;
 export type CorrectionStatus = (typeof CORRECTION_STATUSES)[number];
 
 /** Una corrección sin resolver puede cambiar las marcas: el día no se cierra hasta entonces. */
