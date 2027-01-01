@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AppShell, TopBar } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
 import { AlertList } from "@/components/alert-list";
 import { NoticeLink } from "@/components/notice-link";
 import { Sky } from "@/components/sky";
@@ -125,13 +125,12 @@ async function Overview({ user }: { user: SessionUser }) {
 async function InternHome({ user, month }: { user: SessionUser; month: string }) {
   const [home, unread] = await Promise.all([loadHome(user.id), needsNotice(user.id)]);
   return (
-    <main className="flex-1">
-      <div className="relative isolate overflow-hidden px-5 pt-4 pb-14 text-white sm:px-10 sm:pb-20">
-        <Sky initialHour={laPazHour(new Date())} />
-        <div className="mx-auto grid w-full max-w-[59rem] gap-8 sm:gap-12">
-          <header><TopBar user={user} /></header>
+    <AppShell user={user} hero={
+      <main className="flex-1">
+        <div className="relative isolate overflow-hidden px-5 pt-8 pb-14 text-white sm:px-10 sm:pb-20">
+          <Sky initialHour={laPazHour(new Date())} />
           <div className="grid gap-5">
-            <h1 id="saludo" tabIndex={-1} className="text-2xl font-medium outline-none">Hola, {user.name.split(" ")[0]}</h1>
+            <h1 id="saludo" tabIndex={-1} className="text-2xl font-semibold outline-none">Hola, {user.name.split(" ")[0]}</h1>
             {unread && <NoticeCard />}
             {home ? (
               <MarkPanel initial={home} />
@@ -143,8 +142,8 @@ async function InternHome({ user, month }: { user: SessionUser; month: string })
             {!unread && <NoticeLink />}
           </div>
         </div>
-      </div>
-      {home && <InternBoard userId={user.id} month={month} />}
-    </main>
+        {home && <InternBoard userId={user.id} month={month} />}
+      </main>
+    } />
   );
 }

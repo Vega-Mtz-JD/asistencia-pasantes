@@ -8,7 +8,8 @@ test("el administrador guarda la oficina desde su celular", async ({ page, conte
   await context.setGeolocation({ latitude: -16.5, longitude: -68.13, accuracy: 20 });
   await page.setViewportSize({ width: 375, height: 812 });
   await enter(page, await seedAccount("admin", "Jefa"));
-  await page.getByRole("navigation").getByRole("link", { name: "Oficina" }).click();
+  await page.getByRole("button", { name: "Más" }).click();
+  await page.getByRole("region", { name: "Más opciones" }).getByRole("link", { name: "Oficina" }).click();
   await page.getByRole("button", { name: "Usar mi ubicación actual" }).click();
   await expect(page.getByLabel("Coordenadas")).toHaveValue("-16.5, -68.13");
   await page.getByLabel("Radio en metros").fill("120");

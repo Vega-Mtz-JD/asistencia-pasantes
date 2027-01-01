@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { Figtree } from "next/font/google";
+import { Archivo } from "next/font/google";
 import "./globals.css";
 
-const figtree = Figtree({ variable: "--font-figtree", subsets: ["latin"] });
+// El ancho variable da los títulos anchos sin cargar otra letra.
+const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"], axes: ["wdth"] });
 
 export const metadata: Metadata = {
   title: { default: "Asistencia de pasantes", template: "%s | Asistencia de pasantes" },
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es" className={`${figtree.variable} h-full antialiased`}>
+    <html lang="es" className={`${archivo.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );

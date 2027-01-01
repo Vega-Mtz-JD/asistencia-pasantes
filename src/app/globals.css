@@ -17,8 +17,10 @@
   --color-day-closed: var(--day-closed);
   --color-day-empty: var(--day-empty);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-figtree);
-  --font-heading: var(--font-figtree);
+  --color-sun: var(--sun);
+  --color-on-sun: var(--on-sun);
+  --font-sans: var(--font-archivo);
+  --font-heading: var(--font-archivo);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -46,23 +48,23 @@
 
 :root {
   color-scheme: light dark;
-  --background: #f6f8fc;
-  --foreground: #16203f;
+  --background: #fbfcfe;
+  --foreground: #131a38;
   --card: #ffffff;
-  --card-foreground: #16203f;
+  --card-foreground: #131a38;
   --popover: #ffffff;
-  --popover-foreground: #16203f;
+  --popover-foreground: #131a38;
   --primary: #1b2a6b;
   --primary-foreground: #ffffff;
   --secondary: #e6ebf6;
   --secondary-foreground: #1b2a6b;
-  --muted: #eaeef7;
-  --muted-foreground: #55607f;
+  --muted: #eef1f8;
+  --muted-foreground: #566084;
   --accent: #e6ebf6;
   --accent-foreground: #1b2a6b;
   --destructive: #b4232f;
-  --border: #d5dcec;
-  --input: #b9c3da;
+  --border: #dde2ee;
+  --input: #8a94b3;
   --ring: #3d62d6;
   /* Estados de un día: color y texto encima. Comprobados para daltonismo. */
   --day-accepted: #1f7a4d;
@@ -75,7 +77,12 @@
   --on-day-holiday: #16203f;
   --day-closed: #7d879c;
   --day-empty: #a9b1c2;
-  --radius: 0.75rem;
+  /* Solo para la acción principal de una pantalla. */
+  --sun: #ffc857;
+  --on-sun: #131a38;
+  /* Color del menú: toma el tono del fondo del momento. */
+  --tint: #123f7c;
+  --radius: 0.5rem;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -120,5 +127,10 @@
   }
   html {
     @apply font-sans;
+  }
+  h1,
+  h2 {
+    font-stretch: 118%;
+    letter-spacing: -0.02em;
   }
 }

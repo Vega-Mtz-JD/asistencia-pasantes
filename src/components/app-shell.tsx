@@ -1,80 +1,134 @@
+import { Building2, CalendarDays, FileText, House, KeyRound, LayoutGrid, ListChecks, LogOut, PartyPopper, QrCode, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { signOut } from "@/app/session-actions";
+import { Avatar } from "@/components/avatar";
+import { MoreMenu } from "@/components/more-menu";
 import { NavLink } from "@/components/nav-link";
 import { Sky } from "@/components/sky";
 import { ROLE_LABELS, type Role } from "@/lib/roles";
+import { SCENE, sceneAt } from "@/lib/scene";
 import { laPazHour } from "@/lib/time";
 import type { SessionUser } from "@/server/guard";
 
-const HOME = { href: "/inicio", label: "Inicio" };
-const CALENDAR = { href: "/calendario", label: "Calendario" };
-const REPORTS = { href: "/informes", label: "Informes" };
-const MENU: Record<Role, { href: string; label: string }[]> = {
+type Item = { href: string; label: string; icon: LucideIcon };
+const HOME: Item = { href: "/inicio", label: "Inicio", icon: House };
+const CALENDAR: Item = { href: "/calendario", label: "Calendario", icon: CalendarDays };
+const REPORTS: Item = { href: "/informes", label: "Informes", icon: FileText };
+const MENU: Record<Role, Item[]> = {
   admin: [
     HOME,
     CALENDAR,
     REPORTS,
-    { href: "/admin/cuentas", label: "Cuentas" },
-    { href: "/admin/areas", label: "Áreas" },
-    { href: "/admin/feriados", label: "Feriados" },
-    { href: "/admin/oficina", label: "Oficina" },
+    { href: "/admin/cuentas", label: "Cuentas", icon: Users },
+    { href: "/admin/areas", label: "Áreas", icon: LayoutGrid },
+    { href: "/admin/feriados", label: "Feriados", icon: PartyPopper },
+    { href: "/admin/oficina", label: "Oficina", icon: Building2 },
   ],
-  supervisor: [HOME, { href: "/revision", label: "Revisión" }, CALENDAR, REPORTS],
+  supervisor: [HOME, { href: "/revision", label: "Revisión", icon: ListChecks }, CALENDAR, REPORTS],
   staff: [HOME, CALENDAR],
   viewer: [HOME, CALENDAR, REPORTS],
-  intern: [HOME, { href: "/mi-qr", label: "Mi QR" }, { href: "/asistencia", label: "Mi asistencia" }],
+  intern: [
+    HOME,
+    { href: "/mi-qr", label: "Mi QR", icon: QrCode },
+    { href: "/asistencia", label: "Mi asistencia", icon: CalendarDays },
+  ],
 };
+/** Cuántos destinos entran en la barra del celular, además de Más. */
+const IN_BAR = 4;
 
-const headerButton =
-  "inline-block rounded-full border border-white/50 px-3.5 py-1.5 text-sm font-medium outline-none hover:bg-white/15 focus-visible:ring-3 focus-visible:ring-[#ffd68a]";
+const SIDE_ITEM =
+  "flex h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-white/85 outline-none hover:bg-white/12 hover:text-white focus-visible:ring-3 focus-visible:ring-sun aria-[current=page]:bg-white aria-[current=page]:font-semibold aria-[current=page]:text-[#131a38]";
+const BAR_ITEM =
+  "grid min-w-0 flex-1 cursor-pointer content-center justify-items-center gap-1 rounded-lg text-xs text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring aria-[current=page]:font-semibold aria-[current=page]:text-primary";
+const SHEET_ITEM =
+  "flex h-12 w-full items-center gap-3 rounded-lg px-3 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring aria-[current=page]:font-semibold";
 
-/** Nombre, menú y salida. Va sobre el cielo. */
-export function TopBar({ user }: { user: SessionUser }) {
+const items = (list: Item[], className: string) => list.map(({ href, label, icon: Icon }) => (
+  <NavLink key={href} href={href} className={className}>
+    <Icon aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
+    {label}
+  </NavLink>
+));
+
+function Person({ user, soft }: { user: SessionUser; soft: string }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-      <div className="leading-tight">
-        <p className="font-semibold">{user.name}</p>
-        <p className="text-sm">{ROLE_LABELS[user.role]}</p>
+    <div className="flex items-center gap-3 px-3 py-2">
+      <Avatar id={user.id} name={user.name} />
+      <div className="min-w-0 text-sm leading-tight">
+        <p className="line-clamp-2 font-semibold break-words">{user.name}</p>
+        <p className={soft}>{ROLE_LABELS[user.role]}</p>
       </div>
-      <div className="flex flex-wrap gap-2">
-        {!user.mustChangePassword && (
-          <Link href="/cambiar-clave" className={headerButton}>Contraseña</Link>
-        )}
-        <form action={signOut}>
-          <button className={headerButton}>Cerrar sesión</button>
-        </form>
-      </div>
-      {!user.mustChangePassword && MENU[user.role].length > 1 && (
-        <nav aria-label="Principal" className="-mx-1 flex w-full flex-wrap gap-1 p-1">
-          {MENU[user.role].map(({ href, label }) => (
-            <NavLink key={href} href={href}>{label}</NavLink>
-          ))}
-        </nav>
-      )}
     </div>
   );
 }
 
-/** Marco de las pantallas privadas: cielo arriba y fondo liso para trabajar. */
-export function AppShell({
-  user,
-  title,
-  children,
-}: {
-  user: SessionUser;
-  title: string;
-  children: React.ReactNode;
-}) {
+function Account({ user, className }: { user: SessionUser; className: string }) {
   return (
     <>
-      <header className="relative isolate overflow-hidden px-5 pt-4 pb-10 text-white sm:px-10 sm:pb-14">
-        <Sky strip initialHour={laPazHour(new Date())} />
-        <div className="mx-auto grid max-w-[59rem] gap-8">
-          <TopBar user={user} />
-          <h1 className="text-4xl font-light tracking-tight text-balance sm:text-5xl">{title}</h1>
-        </div>
-      </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-8 sm:px-10">{children}</main>
+      {!user.mustChangePassword && (
+        <Link href="/cambiar-clave" className={className}>
+          <KeyRound aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
+          Contraseña
+        </Link>
+      )}
+      <form action={signOut}>
+        <button className={`${className} cursor-pointer`}>
+          <LogOut aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
+          Cerrar sesión
+        </button>
+      </form>
     </>
+  );
+}
+
+/** Marco de las pantallas privadas: menú al costado o abajo, encabezado y contenido. */
+export function AppShell({ user, title, hero, children }: {
+  user: SessionUser;
+  /** Título de la franja. */
+  title?: string;
+  /** Encabezado propio, en lugar de la franja. Debe traer su h1. */
+  hero?: React.ReactNode;
+  children?: React.ReactNode;
+}) {
+  const hour = laPazHour(new Date());
+  // Con clave temporal solo puede cambiarla o salir.
+  const menu = user.mustChangePassword ? [] : MENU[user.role];
+  return (
+    <div data-shell="" style={{ "--tint": SCENE[sceneAt(hour)].tint } as React.CSSProperties}
+      className="flex flex-1 flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:grid lg:grid-cols-[14rem_minmax(0,1fr)] lg:pb-0 print:block print:pb-0">
+      <div className="sticky top-0 hidden h-dvh flex-col gap-1 overflow-y-auto bg-(--tint) px-3.5 py-6 text-white transition-colors duration-1000 lg:flex print:hidden">
+        <p className="px-3 pb-6 text-lg leading-tight font-semibold [font-stretch:112%]">Asistencia<br />de pasantes</p>
+        {menu.length > 0 && <nav aria-label="Principal" className="grid gap-1">{items(menu, SIDE_ITEM)}</nav>}
+        <div className="mt-auto grid gap-1 pt-6">
+          <Person user={user} soft="text-white/85" />
+          <Account user={user} className={SIDE_ITEM} />
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        {hero ?? (
+          <header className="relative isolate overflow-hidden px-5 pt-10 pb-10 text-white sm:px-10 sm:pt-14 print:hidden">
+            <Sky strip initialHour={hour} />
+            <h1 className="max-w-6xl text-3xl font-semibold text-balance break-words sm:text-4xl">{title}</h1>
+          </header>
+        )}
+        {children && <main className="w-full max-w-6xl flex-1 px-5 py-8 sm:px-10">{children}</main>}
+      </div>
+
+      <div className="fixed inset-x-0 bottom-0 z-20 flex h-[calc(4.5rem+env(safe-area-inset-bottom))] border-t bg-card px-1 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))] lg:hidden print:hidden">
+        {menu.length > 0 && (
+          <nav aria-label="Principal" className="flex min-w-0" style={{ flex: Math.min(menu.length, IN_BAR) }}>
+            {items(menu.slice(0, IN_BAR), BAR_ITEM)}
+          </nav>
+        )}
+        <MoreMenu className={BAR_ITEM}>
+          <Person user={user} soft="text-muted-foreground" />
+          <div className="mt-2 grid border-t pt-2">
+            {items(menu.slice(IN_BAR), SHEET_ITEM)}
+            <Account user={user} className={SHEET_ITEM} />
+          </div>
+        </MoreMenu>
+      </div>
+    </div>
   );
 }
