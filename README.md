@@ -66,4 +66,4 @@ npm run test:integration    # reglas con PostgreSQL
 npm run build && npm run test:e2e   # navegador
 ```
 
-Más detalle: [diseño](docs/superpowers/specs/2026-12-31-asistencia-pasantes-design.md) y [publicación](docs/despliegue.md).
+Más detalle: [guía diaria](docs/guia-diaria.md), [diseño](docs/superpowers/specs/2026-12-31-asistencia-pasantes-design.md) y [publicación](docs/despliegue.md).

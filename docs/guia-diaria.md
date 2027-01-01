@@ -1,0 +1,130 @@
+# Guía diaria: encender, apagar y continuar
+
+Todos los comandos se escriben en una terminal, dentro de la carpeta del proyecto:
+
+```bash
+cd ~/Proyectos/Proyecto_asistencias*
+```
+
+## Encender
+
+**1. Docker.** En esta laptop no arranca solo, así que hace falta cada vez que la enciendes:
+
+```bash
+sudo systemctl start docker
+```
+
+**2. La base de datos:**
+
+```bash
+docker compose up -d --wait
+```
+
+**3. El sistema.** Esta terminal queda ocupada mientras lo usas; no la cierres:
+
+```bash
+npm run dev
+```
+
+**4.** Abre http://localhost:3000 e ingresa con tu cuenta.
+
+## Apagar
+
+**1.** En la terminal donde corre `npm run dev`, presiona `Ctrl + C`.
+
+**2.** Detén la base de datos. Los datos se conservan:
+
+```bash
+docker compose stop
+```
+
+**3.** Apaga la laptop normalmente, desde el menú o con:
+
+```bash
+systemctl poweroff
+```
+
+Si olvidas los pasos 1 y 2 y apagas desde el menú, no pasa nada: el sistema cierra todo en orden. Lo que sí conviene evitar es cortar la energía o mantener presionado el botón de encendido.
+
+## Lo que nunca debes escribir
+
+| Comando | Qué pasaría |
+|---|---|
+| `docker compose down -v` | Borra la base de datos: cuentas, horarios y marcas |
+| `docker volume rm` o `docker volume prune -a` | Puede borrar esta base y las de tus otros proyectos |
+| `git reset --hard` o `git clean -fd` | Borra cambios que no guardaste en Git |
+
+Tampoco borres `.env.local`: tiene la configuración de tu laptop y no está en Git.
+
+## Probar la página
+
+1. Como **administrador**, abre **Oficina** y guarda las coordenadas del edificio.
+2. En **Cuentas**, abre la cuenta de un pasante y completa su área y su horario.
+3. En una ventana de incógnito, ingresa como ese **pasante** y toca **Llegué**.
+4. Espera un minuto, toca **Me voy** y escribe qué hiciste.
+5. Abre **Mi asistencia** para ver el día y las horas.
+
+Desde un celular todavía no se puede probar: primero hay que publicar el sistema con HTTPS. Los pasos están en [despliegue.md](despliegue.md).
+
+## Continuar programando
+
+Mira en qué rama estás y si hay cambios sin guardar:
+
+```bash
+git status
+```
+
+El código se actualiza solo en el navegador mientras `npm run dev` está corriendo. Si trajiste cambios de otra computadora, antes de encender el sistema:
+
+```bash
+npm install
+```
+
+```bash
+npm run db:migrate
+```
+
+Para correr las pruebas, con la base encendida. Usan bases aparte y no tocan tus datos:
+
+```bash
+npm run test:unit
+```
+
+```bash
+npm run test:integration
+```
+
+```bash
+npm run build && npm run test:e2e
+```
+
+Para seguir con Claude, abre esta misma sesión en la aplicación y escribe qué quieres hacer, por ejemplo: *"Planeemos la etapa 3"*.
+
+### En qué quedamos (1 de enero de 2027)
+
+- **Etapa 1**, cuentas, áreas y horarios: terminada, en la rama `main`.
+- **Etapa 2**, marcar e historial: terminada, en la rama `main`.
+- **Etapa 3**, QR, verificación, revisión del supervisor y correcciones: falta planearla.
+- **Publicación:** falta crear el repositorio en GitHub y las cuentas de Neon y Vercel.
+
+## Copia de seguridad
+
+Hoy todo está solo en esta laptop. Hasta que el código esté en GitHub, copia la carpeta del proyecto a un USB de vez en cuando.
+
+Para guardar los datos en un archivo de tu carpeta personal, con la base encendida:
+
+```bash
+docker compose exec -T db pg_dump -U asistencia -Fc asistencia > ~/asistencia-$(date +%F).dump
+```
+
+Ese archivo tiene datos personales: no lo subas a internet.
+
+## Si algo falla
+
+| Lo que ves | Qué hacer |
+|---|---|
+| `Cannot connect to the Docker daemon` | Falta el paso 1: `sudo systemctl start docker` |
+| `ECONNREFUSED 127.0.0.1:5433` o la página da error al ingresar | La base está apagada: `docker compose up -d --wait` |
+| `Port 3000 is in use` | El sistema ya está corriendo en otra terminal. Usa esa o ciérrala con `Ctrl + C` |
+| `relation ... does not exist` | Faltan tablas: `npm run db:migrate` |
+| Olvidaste la contraseña del único administrador | Crea otro: `npm run admin:create -- --name "Tu nombre" --email otro@ejemplo.test` |
