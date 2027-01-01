@@ -93,6 +93,20 @@ test("agrega una salida olvidada y el supervisor la acepta", async ({ page }) =>
   await expect(row).toContainText("Corregido");
 });
 
+test("agrega la mañana que faltaba, aunque la escriba al final", async ({ page }) => {
+  const { ana } = await setup();
+  await seedDay(ana.userId, date(9), ["14:00", "18:00"]);
+  await enter(page, ana);
+  await page.goto(`/asistencia/${date(9)}`);
+  await button(page, "Corregir las horas").click();
+  await button(page, "Agregar tramo").click();
+  await main(page).getByLabel("Llegada 2").fill("08:00");
+  await main(page).getByLabel("Salida 2").fill("12:00");
+  await main(page).getByLabel("Motivo").fill("No tenía celular");
+  await button(page, "Pedir corrección").click();
+  await expect(main(page)).toContainText("Después: 08:00 a 12:00, 14:00 a 18:00");
+});
+
 test("quita una marca equivocada, o agrega un día que falta", async ({ page }) => {
   const { ana } = await setup();
   await enter(page, ana);

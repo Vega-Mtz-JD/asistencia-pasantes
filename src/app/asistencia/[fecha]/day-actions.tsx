@@ -11,8 +11,10 @@ import { requestCorrectionAction, respondAction } from "./actions";
 import { CorrectionForm } from "./correction-form";
 
 /** Lo que el pasante puede hacer con un día: responder una pregunta o pedir que se corrija. */
-export function DayActions({ date, question, current, canCorrect }: {
+export function DayActions({ date, version, question, current, canCorrect }: {
   date: string;
+  /** Versión del día en pantalla, o null si no hay registro. */
+  version: number | null;
   /** El día, si su supervisor preguntó por él. */
   question: DayRef | null;
   current: Proposed;
@@ -44,7 +46,7 @@ export function DayActions({ date, question, current, canCorrect }: {
           onSubmit={(proposed, reason) => {
             const problem = validateProposed(proposed, current);
             if (problem) setError(problem);
-            else send(() => requestCorrectionAction(date, { proposed, reason }), "Corrección pedida.");
+            else send(() => requestCorrectionAction(date, { proposed, reason, version }), "Corrección pedida.");
           }}
         />
       ) : (

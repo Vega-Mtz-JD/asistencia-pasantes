@@ -64,11 +64,14 @@ const request = z.object({
   proposed: z.array(z.object({ start: z.string(), end: z.string().nullable() })).max(50),
 });
 
-/** Propone cómo debió quedar un día que ya terminó. */
+/**
+ * Propone cómo debió quedar un día que ya terminó. `version` es la del día que la persona
+ * tenía en pantalla, o null si no había registro.
+ */
 export async function requestCorrection(
   internId: string,
   date: string,
-  input: { proposed: Proposed; reason: string },
+  input: { proposed: Proposed; reason: string; version: number | null },
   now = new Date(),
 ): Promise<void> {
   const parsed = request.safeParse({ date, proposed: input.proposed });
@@ -91,7 +94,8 @@ export async function requestCorrection(
       if (date < laPazDate(owner.createdAt)) throw new UserError("Ese día es anterior a tu cuenta.");
       // Primero con su horario; si no se lo esperaba ese día, sin él.
       await syncWorkdays(tx, internId, now);
-      await tx.insert(workdays).values({ internId, date }).onConflictDoNothing();
+      const added = await tx
+        .insert(workdays).values({ internId, date }).onConflictDoNothing().returning({ id: workdays.id });
       const [day] = await tx
         .select().from(workdays)
         .where(and(eq(workdays.internId, internId), eq(workdays.date, date)))
@@ -100,6 +104,10 @@ export async function requestCorrection(
         throw new UserError("Este día ya está cerrado. Si hay un error, habla con tu supervisor.");
       if (await tx.$count(corrections, and(eq(corrections.workdayId, day.id), eq(corrections.status, "pending"))))
         throw new UserError(ALREADY_ASKED);
+
+      // Podría haber una pregunta nueva que no vio: no se responde por ella.
+      if (!added.length && day.version !== input.version)
+        throw new UserError("Este día cambió mientras escribías. Revísalo y envía de nuevo.");
 
       const current = toSegments(await marksOf(tx, internId, date));
       const problem = validateProposed(proposed, current);

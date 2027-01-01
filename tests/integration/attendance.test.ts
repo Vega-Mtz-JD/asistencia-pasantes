@@ -21,7 +21,7 @@ async function makeIntern(patch: { endDate?: string; createdAt?: Date } = {}) {
     userId: ana.id, areaId, career: "Sistemas", startDate: "2027-01-04", endDate: patch.endDate,
     toleranceMinutes: 15,
     schedule: [1, 2, 3, 4, 5].map((weekday) => ({ weekday, startTime: "08:00", endTime: "12:00" })),
-  });
+  }, at("08:00:00", "2026-12-01"));
   return ana.id;
 }
 

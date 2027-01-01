@@ -12,7 +12,7 @@ export const hasPendingCorrection = sql<boolean>`exists (
  * Si un día se muestra: tiene marcas, ya se decidió algo, o se esperaba al pasante.
  * La consulta debe unir `interns`.
  */
-export const isVisible = sql`(
+export const isVisible = sql<boolean>`(
   workdays.status <> 'pending'
   or exists (select 1 from marks where marks.workday_id = workdays.id and marks.voided_by is null)
   or ${hasPendingCorrection}

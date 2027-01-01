@@ -4,7 +4,10 @@ import { db } from "@/db";
 import { areas, interns, marks, office, schedules, user, workdays } from "@/db/schema";
 import { addDays, laPazDate } from "@/lib/time";
 import type { Role } from "@/lib/roles";
+import type { Proposed } from "@/lib/correction";
 import { createAccount } from "@/server/accounts";
+import { requestCorrection } from "@/server/corrections";
+import { getOwnDay } from "@/server/review";
 import { resetDb } from "../integration/helpers";
 
 export { db, resetDb };
@@ -79,4 +82,10 @@ export async function onlySeededDays(internId: string) {
   await db.update(interns)
     .set({ startDate: "2025-01-01", syncedThrough: addDays(laPazDate(new Date()), -1) })
     .where(eq(interns.userId, internId));
+}
+
+/** Pide una corrección como lo hace la pantalla, con la versión del día que mostraba. */
+export async function askCorrection(internId: string, date: string, proposed: Proposed, reason: string) {
+  const version = (await getOwnDay(internId, date))?.day?.version ?? null;
+  await requestCorrection(internId, date, { proposed, reason, version });
 }

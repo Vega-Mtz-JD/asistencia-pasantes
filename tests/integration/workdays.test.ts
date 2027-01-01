@@ -58,6 +58,17 @@ test("un día con marcas las conserva y recibe su horario; un domingo no tiene h
   expect(await db.select().from(marks)).toHaveLength(2);
 });
 
+test("los días anteriores a completar sus datos no cuentan, ni se fija un horario corregido enseguida", async () => {
+  const admin = (await makeUser("admin")).id;
+  const ana = (await makeUser("intern", { createdAt: on(4, "07:00") })).id;
+  const areaId = await saveArea(admin, { name: "Sistemas", floor: "2" });
+  const input = { userId: ana, areaId, career: "x", startDate: "2027-01-04", toleranceMinutes: 15 };
+  await saveIntern(admin, { ...input, schedule: [1, 2, 3].map(block) }, on(7));
+  await saveIntern(admin, { ...input, schedule: [1, 2, 3, 4, 5].map(block) }, on(7, "10:05"));
+  const month = await getMonth(ana, "2027-01", on(9));
+  expect(month?.days.map((day) => day.date)).toEqual(["2027-01-08", "2027-01-07"]);
+});
+
 test("cambiar el horario no altera los días que ya pasaron", async () => {
   const { save, shown } = await setup();
   await save({ schedule: [block(1)] }, on(8));

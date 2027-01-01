@@ -4,7 +4,7 @@ import { ReviewPanel } from "@/components/review-panel";
 import { laPazTime } from "@/lib/time";
 import { KIND_LABELS } from "@/lib/workday";
 import { requireUser } from "@/server/guard";
-import { readScan } from "@/server/qr";
+import { readReviewed, readScan } from "@/server/qr";
 import { getReview } from "@/server/review";
 import { getScanned } from "@/server/verifications";
 import { HOW_TO_SCAN } from "./how-to-scan";
@@ -17,30 +17,35 @@ export default async function VerifyPage({ searchParams }: PageProps<"/verificar
   const { vencido } = await searchParams;
   const internId = await readScan();
   const scanned = internId && (await getScanned(internId, user.id));
-
-  const review = scanned && user.role === "supervisor" ? await getReview(user.id, internId) : null;
+  // La revisión no depende de que el escaneo siga vigente, sino de la asignación.
+  const reviewedId = user.role === "supervisor" ? await readReviewed() : null;
+  const review = reviewedId && (await getReview(user.id, reviewedId));
 
   return (
     <AppShell user={user} title="Verificar asistencia">
-      {!internId ? (
-        <p className="max-w-prose text-lg">
-          {vencido ? "El QR ya venció. Pide al pasante que lo muestre de nuevo." : HOW_TO_SCAN}
-        </p>
-      ) : !scanned ? (
-        <p className="max-w-prose text-lg">Esa cuenta no está activa o le faltan datos. Avisa al administrador.</p>
-      ) : (
-        <div className="grid gap-12">
+      <div className="grid gap-12">
+        {scanned ? (
           <VerifyCard
             key={internId}
-            internId={internId}
+            internId={internId!}
             name={scanned.name}
             areaName={scanned.areaName}
             last={scanned.last && `${KIND_LABELS[scanned.last.kind]} a las ${laPazTime(scanned.last.at)}`}
             verifiedAt={scanned.verifiedAt && laPazTime(scanned.verifiedAt)}
           />
-          {review && <ReviewPanel key={`revision-${internId}`} internId={internId} {...review} />}
-        </div>
-      )}
+        ) : (
+          <div className="grid gap-4">
+            {review && <h2 className="text-3xl font-semibold text-balance">{review.name}</h2>}
+            <p className="max-w-prose text-lg">
+              {internId ? "Esa cuenta no está activa o le faltan datos. Avisa al administrador."
+                : vencido ? "El QR ya venció. Pide al pasante que lo muestre de nuevo."
+                : review ? "Pasó mucho tiempo. Escanea el QR de nuevo para verificar."
+                : HOW_TO_SCAN}
+            </p>
+          </div>
+        )}
+        {review && <ReviewPanel key={`revision-${reviewedId}`} internId={reviewedId!} {...review} />}
+      </div>
     </AppShell>
   );
 }

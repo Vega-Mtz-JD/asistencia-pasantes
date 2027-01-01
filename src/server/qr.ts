@@ -6,6 +6,8 @@ import { readSigned, sign } from "./signed";
 const QR_SECONDS = 60;
 /** Tiempo para que el funcionario ingrese y verifique después de escanear. */
 const SCAN_SECONDS = 10 * 60;
+/** Una revisión abierta con el QR puede tomar más. Solo la ve un supervisor asignado. */
+const REVIEW_SECONDS = 12 * 60 * 60;
 const COOKIE = "escaneo";
 
 export function createQr(internId: string, now = new Date()): { url: string; svg: string } {
@@ -23,7 +25,7 @@ export async function startScan(token: string, now = new Date()): Promise<boolea
     return false;
   }
   jar.set(COOKIE, sign("scan", internId, now), {
-    httpOnly: true, sameSite: "lax", path: "/", maxAge: SCAN_SECONDS,
+    httpOnly: true, sameSite: "lax", path: "/", maxAge: REVIEW_SECONDS,
     secure: process.env.BETTER_AUTH_URL?.startsWith("https://"),
   });
   return true;
@@ -33,6 +35,12 @@ export async function startScan(token: string, now = new Date()): Promise<boolea
 export async function readScan(now = new Date()): Promise<string | null> {
   const value = (await cookies()).get(COOKIE)?.value;
   return value ? readSigned("scan", value, SCAN_SECONDS, now) : null;
+}
+
+/** El último pasante escaneado, aunque ya no sirva para verificarlo. */
+export async function readReviewed(now = new Date()): Promise<string | null> {
+  const value = (await cookies()).get(COOKIE)?.value;
+  return value ? readSigned("scan", value, REVIEW_SECONDS, now) : null;
 }
 
 /** Adónde va quien acaba de ingresar. */

@@ -28,7 +28,10 @@ export function CorrectionForm({ current, pending, error, onSubmit, onCancel }: 
     <form className="grid gap-5" onSubmit={(event) => {
       event.preventDefault();
       onSubmit(
-        rows.map(({ start, end }) => ({ start, end: end || null })),
+        rows
+          .map(({ start, end }) => ({ start, end: end || null }))
+          // La mañana olvidada suele escribirse al final. Una hora vacía queda última.
+          .sort((a, b) => (a.start || "99").localeCompare(b.start || "99")),
         String(new FormData(event.currentTarget).get("reason")),
       );
     }}>

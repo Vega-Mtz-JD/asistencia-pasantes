@@ -2,6 +2,7 @@ import { and, asc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, type Db, type Tx } from "@/db";
 import { holidays, interns, marks, user, workdays } from "@/db/schema";
+import type { CorrectionStatus } from "@/lib/day";
 import { locateMark, type LocationResult } from "@/lib/location";
 import { laPazDate, laPazTime } from "@/lib/time";
 import { MARK_KINDS, monthDays, type Day, type Mark, type MarkKind } from "@/lib/workday";
@@ -9,7 +10,7 @@ import { UserError, violates } from "./errors";
 import { getOffice } from "./office";
 import { getIntern } from "./organization";
 import { isOfficeNetwork } from "./request-info";
-import { ensureWorkdays, hasPendingCorrection } from "./workdays";
+import { ensureWorkdays } from "./workdays";
 
 export type MarkView = Mark & {
   location: LocationResult | null;
@@ -189,7 +190,7 @@ export async function getMonth(
 ): Promise<{
   /** Desde cuándo tiene cuenta, AAAA-MM-DD. */
   since: string;
-  days: (Day & { description: string | null; asks: boolean; corrected: boolean })[];
+  days: (Day & { description: string | null; correction: CorrectionStatus | null; corrected: boolean })[];
   minutes: number;
 } | null> {
   const intern = await getIntern(internId);
@@ -210,7 +211,11 @@ export async function getMonth(
   const saved = await db
     .select({
       date: workdays.date, description: workdays.description, status: workdays.status,
-      schedule: workdays.schedule, asks: hasPendingCorrection,
+      schedule: workdays.schedule, 
+      correction: sql<CorrectionStatus | null>`(
+        select status from corrections where corrections.workday_id = "workdays"."id"
+        order by created_at desc limit 1
+      )`,
       corrected: sql<boolean>`exists (
         select 1 from corrections where corrections.workday_id = "workdays"."id" and corrections.status = 'accepted'
       )`,
@@ -218,7 +223,7 @@ export async function getMonth(
     .from(workdays)
     .where(inMonth);
   const extras = new Map(
-    saved.map(({ date, description, asks, corrected }) => [date, { description, asks, corrected }]),
+    saved.map(({ date, description, correction, corrected }) => [date, { description, correction, corrected }]),
   );
   const rows = await db
     .select({ date: workdays.date, kind: marks.kind, at: marks.markedAt })
@@ -233,11 +238,12 @@ export async function getMonth(
     .select().from(holidays).where(and(gte(holidays.date, first), lte(holidays.date, last)));
   const days = monthDays({
     month, today: laPazDate(now), from, to: intern.endDate ?? null,
-    expected: new Set(saved.filter((day) => day.schedule || day.asks).map((day) => day.date)),
+    expected: new Set(saved.filter((day) => day.schedule).map((day) => day.date)),
+    asked: new Set(saved.filter((day) => day.correction).map((day) => day.date)),
     reviews: new Map(saved.map((day) => [day.date, day.status])),
     holidays: new Map(free.map(({ date, name }) => [date, name])), marks: byDate,
   }).map((day) => ({
-    ...day, ...(extras.get(day.date) ?? { description: null, asks: false, corrected: false }),
+    ...day, ...(extras.get(day.date) ?? { description: null, correction: null, corrected: false }),
   }));
   return { since: created, days, minutes: days.reduce((sum, day) => sum + day.minutes, 0) };
 }

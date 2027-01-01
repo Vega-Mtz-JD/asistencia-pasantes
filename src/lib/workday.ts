@@ -65,6 +65,8 @@ export function monthDays(input: {
   /** Días en que su horario lo esperaba. */
   expected: Set<string>;
   reviews: Map<string, ReviewStatus>;
+  /** Días en que pidió una corrección: se muestran siempre, para que vea qué pasó con ella. */
+  asked: Set<string>;
   holidays: Map<string, string>;
   marks: Map<string, Mark[]>;
 }): Day[] {
@@ -80,7 +82,7 @@ export function monthDays(input: {
     if (segments.length) {
       const open = segments.at(-1)!.end === null;
       status = !open ? "complete" : date === today ? "working" : "missing-exit";
-    } else if (review !== "pending") {
+    } else if (review !== "pending" || input.asked.has(date)) {
       status = "no-record";
     } else {
       if (date >= today || date < from || (to && date > to)) continue;

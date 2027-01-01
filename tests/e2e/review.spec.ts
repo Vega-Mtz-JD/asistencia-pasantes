@@ -2,11 +2,12 @@ import { expect, test, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { assignments, workdays } from "@/db/schema";
 import { formatDay } from "@/lib/time";
-import { requestCorrection, respond } from "@/server/corrections";
+import { decideCorrection, respond } from "@/server/corrections";
 import { createQr } from "@/server/qr";
+import { sign } from "@/server/signed";
 import { decide, getReview } from "@/server/review";
 import {
-  db, enter, expectNoSidewaysScroll, onlySeededDays, pastMonth, resetDb, seedAccount, seedDay, seedIntern,
+  askCorrection, db, enter, expectNoSidewaysScroll, onlySeededDays, pastMonth, resetDb, seedAccount, seedDay, seedIntern,
 } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
@@ -88,7 +89,7 @@ test("lo que cambió mientras tanto no se acepta", async ({ page }) => {
   await enter(page, eva);
   await page.goto(`/revision/${ana.userId}`);
   await expect(row(page, 5)).toBeVisible();
-  await requestCorrection(ana.userId, date(5), { proposed: [{ start: "08:00", end: "12:00" }], reason: "Marqué tarde" });
+  await askCorrection(ana.userId, date(5), [{ start: "08:00", end: "12:00" }], "Marqué tarde");
   await button(page, "Aceptar todo").click();
   await button(page, "Sí, aceptar").click();
   await expect(main(page).getByRole("alert")).toHaveText("2 días aceptados. Un día cambió mientras lo revisabas: míralo de nuevo.");
@@ -104,8 +105,8 @@ test("resuelve correcciones y muestra respuestas primero", async ({ page }) => {
   const observed = (await days()).filter((day) => day.date === date(5));
   await decide(eva.userId, ana.userId, observed, { decision: "observe", reason: "late" });
   await respond(ana.userId, (await days()).find((day) => day.date === date(5))!, "Hubo paro");
-  await requestCorrection(ana.userId, date(8), { proposed: [{ start: "08:00", end: "11:30" }], reason: "Olvidé la salida" });
-  await requestCorrection(ana.userId, date(7), { proposed: [{ start: "08:00", end: "12:00" }], reason: "No tenía celular" });
+  await askCorrection(ana.userId, date(8), [{ start: "08:00", end: "11:30" }], "Olvidé la salida");
+  await askCorrection(ana.userId, date(7), [{ start: "08:00", end: "12:00" }], "No tenía celular");
   await enter(page, eva);
   await page.goto("/revision");
   await expect(main(page).getByRole("link")).toHaveText([/Ana.*3 con respuesta/, /Aaron.*1 día por revisar/]);
@@ -170,4 +171,31 @@ test("otros roles no revisan, y sin asignados se explica", async ({ page, browse
   await other.goto("/revision");
   await expect(other.getByText("Todavía no tienes pasantes asignados. Pide al administrador que te los asigne.")).toBeVisible();
   await other.close();
+});
+
+test("si otra persona resolvió la corrección, el formulario abierto lo dice", async ({ page }) => {
+  const { ana, eva, days } = await setup();
+  await askCorrection(ana.userId, date(8), [{ start: "08:00", end: "11:30" }], "Olvidé la salida");
+  await enter(page, eva);
+  await page.goto(`/revision/${ana.userId}`);
+  await button(page, `Rechazar, ${formatDay(date(8))}`).click();
+  const eight = async () => (await days()).find((day) => day.date === date(8))!;
+  await decideCorrection(eva.userId, (await eight()).correction!.id, { accept: true });
+  await decide(eva.userId, ana.userId, [await eight()], { decision: "accept" });
+  await button(page, "Rechazar corrección").click();
+  await expect(row(page, 8)).toHaveCount(0);
+  await expect(main(page).getByRole("alert")).toHaveText("Esta corrección ya se resolvió.");
+});
+
+test("la revisión abierta con el QR sigue después de 10 minutos", async ({ page, context, baseURL }) => {
+  const { ana, eva } = await setup();
+  await enter(page, eva);
+  await page.goto(createQr(ana.userId).url);
+  await button(page, "Aceptar todo").click();
+  const old = sign("scan", ana.userId, new Date(Date.now() - 11 * 60_000));
+  await context.addCookies([{ name: "escaneo", url: baseURL!, value: old }]);
+  await button(page, "Sí, aceptar").click();
+  await expect(main(page).getByText("3 días aceptados.")).toBeVisible();
+  await expect(main(page).getByRole("listitem")).toHaveCount(2);
+  await expect(main(page).getByText("Pasó mucho tiempo. Escanea el QR de nuevo para verificar.")).toBeVisible();
 });

@@ -36,7 +36,7 @@ describe("mes", () => {
   const full = (date: string) => [mark("in", date, "08:00:00"), mark("out", date, "12:00:00")];
   const build = (patch: Partial<Parameters<typeof monthDays>[0]> = {}) =>
     monthDays({
-      month: "2027-01", today: "2027-01-13", from: "2027-01-01", to: null, reviews: new Map(),
+      month: "2027-01", today: "2027-01-13", from: "2027-01-01", to: null, reviews: new Map(), asked: new Set(),
       expected: weekdays(patch.month ?? "2027-01"),
       holidays: new Map([["2027-01-01", "Año Nuevo"]]), marks: new Map(), ...patch,
     });

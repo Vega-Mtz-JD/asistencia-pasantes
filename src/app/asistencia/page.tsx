@@ -27,7 +27,8 @@ const notesOf = (day: HistoryDay): string[] =>
     day.holiday && `Feriado: ${day.holiday}`,
     day.review !== "pending" && REVIEW_LABELS[day.review],
     day.corrected && "Corregido",
-    day.asks && "Corrección pedida",
+    day.correction === "pending" && "Corrección pedida",
+    day.correction === "rejected" && "Corrección rechazada",
   ].filter((note) => typeof note === "string");
 
 export default async function AttendancePage({ searchParams }: PageProps<"/asistencia">) {

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db, type Db, type Tx } from "@/db";
 import { areas, assignments, holidays, interns, schedules, user } from "@/db/schema";
 import { sortSchedule, validateSchedule, type ScheduleBlock } from "@/lib/schedule";
+import { addDays, laPazDate } from "@/lib/time";
 import { logAudit } from "./audit";
 import { UserError, violates } from "./errors";
 import { syncWorkdays } from "./workdays";
@@ -133,9 +134,11 @@ export async function saveIntern(
       const before = await getIntern(userId, tx);
 
       const row = { ...data, endDate: data.endDate ?? null };
+      // Sin estos datos no podía marcar: los días anteriores no cuentan como faltas.
+      const syncedThrough = addDays(laPazDate(now), -1);
       await tx
         .insert(interns)
-        .values({ userId, ...row })
+        .values({ userId, ...row, syncedThrough })
         .onConflictDoUpdate({ target: interns.userId, set: row });
       await tx.delete(schedules).where(eq(schedules.internId, userId));
       await tx.insert(schedules).values(schedule.map((block) => ({ internId: userId, ...block })));

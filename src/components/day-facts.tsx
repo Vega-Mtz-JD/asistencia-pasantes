@@ -20,7 +20,7 @@ export function DayFacts({ day }: { day: ReviewDay }) {
         {day.minutes > 0 && <span className="font-normal"> ({formatDuration(day.minutes)})</span>}
       </p>
       <p className="text-sm text-muted-foreground tabular-nums">
-        {day.schedule.length
+        {day.holiday ? `Feriado: ${day.holiday}` : day.schedule.length
           ? `Horario: ${day.schedule.map(({ startTime, endTime }) => `${startTime} a ${endTime}`).join(", ")}`
           : "Fuera de su horario"}
         {day.corrected && ". Corregido"}

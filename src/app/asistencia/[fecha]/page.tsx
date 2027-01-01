@@ -28,7 +28,7 @@ export default async function DayPage({ params }: PageProps<"/asistencia/[fecha]
         </Link>
         {day ? (
           <div className="grid gap-3">
-            {!isToday && <p className="font-medium">{REVIEW_LABELS[day.status]}</p>}
+            {!isToday && day.visible && <p className="font-medium">{REVIEW_LABELS[day.status]}</p>}
             <DayFacts day={day} />
             <LastReview day={day} />
             <PendingCorrection day={day} title="Pediste corregir este día" />
@@ -44,6 +44,7 @@ export default async function DayPage({ params }: PageProps<"/asistencia/[fecha]
         {isToday && <p className="text-muted-foreground">Podrás corregir este día desde mañana.</p>}
         <DayActions
           date={fecha}
+          version={day?.version ?? null}
           question={day?.status === "observed" ? { id: day.id, version: day.version } : null}
           current={day?.segments.map(({ start, end }) => ({ start, end })) ?? []}
           canCorrect={!isToday && !closed && !(day && awaitsCorrection(day))}

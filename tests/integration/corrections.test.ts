@@ -4,8 +4,8 @@ import { db } from "@/db";
 import { auditLogs, corrections, marks, workdays } from "@/db/schema";
 import { getMonth, getToday, mark } from "@/server/attendance";
 import { decideCorrection, requestCorrection, respond } from "@/server/corrections";
-import { saveArea, saveIntern, setAssignments } from "@/server/organization";
-import { acceptAll, decide, getReview, listReviewable } from "@/server/review";
+import { saveArea, saveHoliday, saveIntern, setAssignments } from "@/server/organization";
+import { acceptAll, decide, getOwnDay, getReview, listReviewable } from "@/server/review";
 import { verify } from "@/server/verifications";
 import { makeUser, resetDb } from "./helpers";
 
@@ -34,8 +34,12 @@ async function setup() {
   await setAssignments(admin, eva, { internIds: [ana], areaIds: [] });
   const day = async (number: number) =>
     (await getReview(eva, ana, undefined, monday))!.days.find((d) => Number(d.date.slice(8)) === number)!;
-  const ask = (number: number, proposed: { start: string; end: string | null }[], reason = "Olvidé marcar") =>
-    requestCorrection(ana, `2027-01-${String(number).padStart(2, "0")}`, { proposed, reason }, monday);
+  /** Como la pantalla: envía la versión del día que mostraba. */
+  const ask = async (number: number, proposed: { start: string; end: string | null }[], reason = "Olvidé marcar") => {
+    const date = `2027-01-${String(number).padStart(2, "0")}`;
+    const version = (await getOwnDay(ana, date, monday))?.day?.version ?? null;
+    return requestCorrection(ana, date, { proposed, reason, version }, monday);
+  };
   const observe = async (number: number) =>
     decide(eva, ana, [await day(number)], { decision: "observe", reason: "late" }, monday);
   return { admin, ana, eva, areaId, send, day, ask, observe };
@@ -97,12 +101,21 @@ describe("pedir una corrección", () => {
     expect(await day(10)).toBeUndefined();
   });
 
+  test("no responde sin querer una pregunta que el pasante no vio", async () => {
+    const { ana, day, observe } = await setup();
+    const seen = await day(5);
+    await observe(5);
+    await expect(requestCorrection(ana, "2027-01-05", { proposed: full, reason: "x", version: seen.version }, monday))
+      .rejects.toThrow("Este día cambió mientras escribías. Revísalo y envía de nuevo.");
+    expect((await day(5)).status).toBe("observed");
+  });
+
   test("rechaza lo que no corresponde", async () => {
     const { ana, eva, ask, day } = await setup();
     await expect(ask(11, full)).rejects.toThrow("Podrás corregir este día desde mañana.");
     await expect(ask(12, full)).rejects.toThrow("Ese día todavía no llega.");
     await expect(ask(3, full)).rejects.toThrow("Ese día es anterior a tu cuenta.");
-    await expect(requestCorrection(ana, "2027-02-30", { proposed: full, reason: "x" }, monday)).rejects.toThrow("Recarga la página e intenta de nuevo.");
+    await expect(requestCorrection(ana, "2027-02-30", { proposed: full, reason: "x", version: null }, monday)).rejects.toThrow("Recarga la página e intenta de nuevo.");
     await expect(ask(6, full, " ")).rejects.toThrow("Escribe el motivo.");
     await expect(ask(6, [])).rejects.toThrow("No cambiaste ninguna hora.");
     await expect(ask(6, "x" as never)).rejects.toThrow("Recarga la página e intenta de nuevo.");
@@ -173,5 +186,43 @@ describe("resolver una corrección", () => {
     const [saved] = await db.select().from(corrections).where(eq(corrections.id, id));
     expect(saved).toMatchObject({ decidedAt: monday, status: both[0].status === "fulfilled" ? "accepted" : "rejected" });
     expect(await db.$count(workdays, eq(workdays.date, "2027-01-05"))).toBe(1);
+  });
+});
+
+describe("lo que ve el pasante", () => {
+  test("hoy muestra su horario, no que esté fuera de él", async () => {
+    const { ana } = await setup();
+    const own = await getOwnDay(ana, "2027-01-05", on(5, "09:00:00"));
+    expect(own).toMatchObject({ isToday: true, day: { schedule: [{ startTime: "08:00", endTime: "12:00" }] } });
+  });
+
+  test("un domingo rechazado sigue a la vista con su explicación", async () => {
+    const { ana, eva, ask, day } = await setup();
+    await ask(10, full);
+    await decideCorrection(eva, (await day(10)).correction!.id, { accept: false, comment: "Ese día no te vi" }, monday);
+    expect((await getOwnDay(ana, "2027-01-10", monday))?.day).toMatchObject({
+      visible: false, correction: { status: "rejected", comment: "Ese día no te vi" },
+    });
+    expect((await getMonth(ana, "2027-01", monday))?.days.find((d) => d.date === "2027-01-10"))
+      .toMatchObject({ status: "no-record", correction: "rejected" });
+  });
+
+  test("una corrección fuera de las fechas de la pasantía también aparece en su historial", async () => {
+    const { admin, ana, areaId, ask } = await setup();
+    await saveIntern(admin, {
+      userId: ana, areaId, career: "Sistemas", startDate: "2027-01-04", endDate: "2027-01-06", toleranceMinutes: 15,
+      schedule: [{ weekday: 1, startTime: "08:00", endTime: "12:00" }],
+    }, monday);
+    await ask(8, full);
+    expect((await getMonth(ana, "2027-01", monday))?.days.find((d) => d.date === "2027-01-08"))
+      .toMatchObject({ correction: "pending" });
+  });
+
+  test("un feriado agregado tarde se dice en un día ya observado", async () => {
+    const { admin, day, observe } = await setup();
+    await observe(6);
+    await saveHoliday(admin, { date: "2027-01-06", name: "Reyes" });
+    expect(await day(6)).toMatchObject({ status: "observed", holiday: "Reyes" });
+    expect((await day(5)).holiday).toBeNull();
   });
 });

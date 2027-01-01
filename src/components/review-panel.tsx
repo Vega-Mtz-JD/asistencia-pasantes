@@ -107,8 +107,11 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
   };
 
   const observing = draft?.kind === "observe" && selected.length > 0;
+  // Si otra persona ya resolvió ese día, su formulario se cierra y el error sube.
+  const commenting = days.find((day) => draft && "id" in draft && draft.id === day.id
+    && (draft.kind === "reject" ? awaitsCorrection(day) : isClosed(day.status)));
   /** El error va junto al formulario abierto; si no hay, arriba. */
-  const inForm = observing || draft?.kind === "reopen" || draft?.kind === "reject";
+  const inForm = observing || commenting !== undefined;
 
   return (
     <section className="grid gap-5">
@@ -180,7 +183,7 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
                     <DayFacts day={day} />
                     <LastReview day={day} />
                     <PendingCorrection day={day} title="Pide corregir este día" />
-                    {draft && "id" in draft && draft.id === day.id ? (
+                    {draft && day === commenting ? (
                       <CommentForm
                         label={draft.kind === "reopen" ? "¿Por qué lo reabres?" : "Comentario (opcional)"}
                         submit={draft.kind === "reopen" ? "Reabrir día" : "Rechazar corrección"}
