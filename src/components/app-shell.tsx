@@ -13,6 +13,7 @@ const MENU: Record<Role, { href: string; label: string }[]> = {
     { href: "/admin/cuentas", label: "Cuentas" },
     { href: "/admin/areas", label: "Áreas" },
     { href: "/admin/feriados", label: "Feriados" },
+    { href: "/admin/oficina", label: "Oficina" },
   ],
   supervisor: [HOME],
   staff: [HOME],

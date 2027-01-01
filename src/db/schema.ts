@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
-  bigint, boolean, check, date, index, integer, jsonb, pgEnum, pgTable, smallint, text, time,
+  bigint, boolean, check, date, doublePrecision, index, integer, jsonb, pgEnum, pgTable, smallint, text, time,
   timestamp, uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { ROLES } from "@/lib/roles";
@@ -108,6 +108,16 @@ export const holidays = pgTable("holidays", {
   date: date("date").primaryKey(),
   name: text("name").notNull(),
 });
+
+/** Dónde queda la oficina. Hay una sola fila. */
+export const office = pgTable("office", {
+  id: integer("id").primaryKey().default(1),
+  latitude: doublePrecision("latitude").notNull(),
+  longitude: doublePrecision("longitude").notNull(),
+  radiusMeters: integer("radius_meters").notNull(),
+  /** Direcciones de internet de la oficina. */
+  networks: text("networks").array().notNull(),
+}, (t) => [check("office_single", sql`${t.id} = 1`)]);
 
 /** Un supervisor u observador ve a un pasante suelto o a un área completa. */
 export const assignments = pgTable("assignments", {

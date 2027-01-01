@@ -9,6 +9,7 @@ const SECTIONS = [
   ["/admin/cuentas", "Cuentas", "Crea cuentas, asigna roles y horarios, y restablece contraseñas."],
   ["/admin/areas", "Áreas", "Define las áreas de la oficina y su piso."],
   ["/admin/feriados", "Feriados", "Marca los días en que no se espera asistencia."],
+  ["/admin/oficina", "Oficina", "Indica dónde queda, para reconocer las marcas hechas ahí."],
 ];
 
 export default async function HomePage() {

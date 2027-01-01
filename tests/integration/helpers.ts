@@ -8,7 +8,7 @@ import { assertTestDatabase } from "../test-database";
 export async function resetDb(): Promise<void> {
   assertTestDatabase(process.env.DATABASE_URL);
   await db.execute(
-    sql`truncate "user", areas, holidays, verification, rate_limit, audit_logs cascade`,
+    sql`truncate "user", areas, office, holidays, verification, rate_limit, audit_logs cascade`,
   );
 }
 

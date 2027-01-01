@@ -15,6 +15,18 @@ export function Field({
   );
 }
 
+export function TextField({
+  label, hint, className, ...props
+}: { label: string; hint?: string } & React.ComponentProps<"textarea">) {
+  return (
+    <label className="grid content-start gap-1.5">
+      <span className="font-medium">{label}</span>
+      <textarea className={cn(control, "h-auto py-2.5", className)} {...props} />
+      {hint && <span className="text-sm text-muted-foreground">{hint}</span>}
+    </label>
+  );
+}
+
 export function SelectField({
   label, className, children, ...props
 }: { label: string } & React.ComponentProps<"select">) {
