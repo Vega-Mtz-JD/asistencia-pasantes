@@ -9,7 +9,7 @@ import { createAccountAction } from "../actions";
 import { TemporaryPassword } from "../temporary-password";
 
 export function NewAccountForm() {
-  const { result, error, pending, onSubmit } = useFormAction(createAccountAction);
+  const { result, error, pending, form } = useFormAction(createAccountAction);
 
   if (result?.ok)
     return (
@@ -26,7 +26,7 @@ export function NewAccountForm() {
     );
 
   return (
-    <form onSubmit={onSubmit} className="grid max-w-md gap-5">
+    <form {...form} className="grid max-w-md gap-5">
       <Field label="Nombre completo" name="name" autoComplete="off" required />
       <Field label="Correo" name="email" type="text" inputMode="email" autoCapitalize="none" autoComplete="off" required />
       <SelectField label="Rol" name="role" defaultValue="intern">

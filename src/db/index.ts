@@ -5,7 +5,10 @@ import * as schema from "./schema";
 function connect() {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error("Falta DATABASE_URL.");
-  return drizzle(new Pool({ connectionString, max: 5 }), { schema });
+  const pool = new Pool({ connectionString, max: 5 });
+  // Neon cierra las conexiones en reposo. Sin esto, ese corte tumbaría el proceso.
+  pool.on("error", (error) => console.warn("Conexión en reposo cerrada:", error.message));
+  return drizzle(pool, { schema });
 }
 
 export type Db = ReturnType<typeof connect>;

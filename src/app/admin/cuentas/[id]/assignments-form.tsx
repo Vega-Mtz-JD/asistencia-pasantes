@@ -22,9 +22,9 @@ function Option({ name, value, checked, children }: {
 export function AssignmentsForm({ assigneeId, areas, interns, current }: {
   assigneeId: string; areas: Area[]; interns: InternOption[]; current: Targets;
 }) {
-  const { result, error, pending, onSubmit } = useFormAction((data) => setAssignmentsAction(assigneeId, data));
+  const { result, error, pending, form } = useFormAction((data) => setAssignmentsAction(assigneeId, data));
   return (
-    <form onSubmit={onSubmit} className="grid gap-6">
+    <form {...form} className="grid gap-6">
       <div>
         <h2 className="text-2xl font-semibold">A quiénes ve</h2>
         <p className="text-muted-foreground">Un área incluye a todos sus pasantes, también a los que lleguen después.</p>

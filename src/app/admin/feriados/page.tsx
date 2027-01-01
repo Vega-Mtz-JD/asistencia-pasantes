@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import { AppShell } from "@/components/app-shell";
-import { Button } from "@/components/ui/button";
 import { requireUser } from "@/server/guard";
 import { listHolidays } from "@/server/organization";
-import { removeHolidayAction } from "./actions";
 import { HolidayForm } from "./holiday-form";
+import { RemoveHoliday } from "./remove-holiday";
 
 export const metadata: Metadata = { title: "Feriados" };
 
@@ -27,10 +26,7 @@ export default async function HolidaysPage() {
                   <span className="block font-semibold">{name}</span>
                   <span className="text-muted-foreground">{longDate.format(new Date(date))}</span>
                 </p>
-                <form action={removeHolidayAction}>
-                  <input type="hidden" name="date" value={date} />
-                  <Button type="submit" variant="outline" aria-label={`Quitar ${name}`}>Quitar</Button>
-                </form>
+                <RemoveHoliday date={date} name={name} />
               </li>
             ))}
           </ul>

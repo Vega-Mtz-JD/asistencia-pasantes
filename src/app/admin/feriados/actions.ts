@@ -18,6 +18,7 @@ export async function saveHolidayAction(data: FormData) {
 
 export async function removeHolidayAction(data: FormData) {
   const admin = await requireUser("admin");
-  await removeHoliday(admin.id, String(data.get("date") ?? ""));
+  const result = await run(() => removeHoliday(admin.id, String(data.get("date") ?? "")));
   revalidatePath("/admin/feriados");
+  return result;
 }

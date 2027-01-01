@@ -8,13 +8,13 @@ import type { Area } from "@/server/organization";
 import { saveAreaAction } from "./actions";
 
 export function AreaForm({ area, onClose }: { area?: Area; onClose?: () => void }) {
-  const { error, pending, onSubmit } = useFormAction(async (data) => {
+  const { error, pending, form } = useFormAction(async (data) => {
     const result = await saveAreaAction(data);
     if (result.ok) onClose?.();
     return result;
   });
   return (
-    <form onSubmit={onSubmit} className="grid max-w-2xl gap-4 sm:grid-cols-[1fr_8rem_auto] sm:items-end">
+    <form {...form} className="grid max-w-2xl gap-4 sm:grid-cols-[1fr_8rem_auto] sm:items-end">
       {area && <input type="hidden" name="id" value={area.id} />}
       <Field label="Nombre" name="name" defaultValue={area?.name} autoComplete="off" required />
       <Field label="Piso" name="floor" defaultValue={area?.floor} autoComplete="off" required />

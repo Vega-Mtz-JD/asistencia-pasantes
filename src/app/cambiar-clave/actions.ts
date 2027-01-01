@@ -3,24 +3,20 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { changeOwnPassword } from "@/server/accounts";
-import { UserError } from "@/server/errors";
+import { run } from "@/server/action";
 import { getSessionUser } from "@/server/guard";
 
-export async function changePassword(
-  _previous: string | null,
-  data: FormData,
-): Promise<string | null> {
+export async function changePassword(data: FormData) {
   const user = await getSessionUser();
   if (!user?.active) redirect("/ingresar");
-  try {
-    await changeOwnPassword(user.id, await headers(), {
+  const requestHeaders = await headers();
+  const result = await run(() =>
+    changeOwnPassword(user.id, requestHeaders, {
       current: String(data.get("current") ?? ""),
       next: String(data.get("next") ?? ""),
       repeat: String(data.get("repeat") ?? ""),
-    });
-  } catch (error) {
-    if (error instanceof UserError) return error.message;
-    throw error;
-  }
-  redirect("/inicio");
+    }),
+  );
+  if (result.ok) redirect("/inicio");
+  return result;
 }

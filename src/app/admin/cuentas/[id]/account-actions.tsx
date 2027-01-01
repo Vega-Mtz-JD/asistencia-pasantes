@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { FormError } from "@/components/form";
 import { Button } from "@/components/ui/button";
+import { attempt } from "@/hooks/use-form-action";
 import type { ActionResult } from "@/server/action";
 import { resetPasswordAction, setActiveAction } from "../actions";
 import { TemporaryPassword } from "../temporary-password";
@@ -28,7 +29,7 @@ export function AccountActions({ userId, active }: { userId: string; active: boo
 
   const perform = <T,>(action: () => Promise<ActionResult<T>>, done?: (data: T) => void) =>
     startTransition(async () => {
-      const result = await action();
+      const result = await attempt(action);
       setStep(null);
       setError(result.ok ? null : result.error);
       if (result.ok) done?.(result.data);

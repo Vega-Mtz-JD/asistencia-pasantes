@@ -3,7 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 
 /** Atajo para quien no tiene sesión. El permiso real lo comprueba requireUser. */
 export function proxy(request: NextRequest) {
-  if (getSessionCookie(request)) return NextResponse.next();
+  // Una acción de servidor espera su propio formato de respuesta, no una redirección HTTP.
+  if (getSessionCookie(request) || request.headers.has("next-action")) return NextResponse.next();
   return NextResponse.redirect(new URL("/ingresar", request.url));
 }
 

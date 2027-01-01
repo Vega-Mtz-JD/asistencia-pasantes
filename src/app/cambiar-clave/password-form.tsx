@@ -1,14 +1,14 @@
 "use client";
 
-import { useActionState } from "react";
 import { Field, FormError } from "@/components/form";
 import { Button } from "@/components/ui/button";
+import { useFormAction } from "@/hooks/use-form-action";
 import { changePassword } from "./actions";
 
 export function PasswordForm() {
-  const [error, action, pending] = useActionState(changePassword, null);
+  const { error, pending, form } = useFormAction(changePassword);
   return (
-    <form action={action} className="grid max-w-sm gap-5">
+    <form {...form} className="grid max-w-sm gap-5">
       <Field label="Contraseña actual" name="current" type="password" autoComplete="current-password" required />
       <Field label="Contraseña nueva" name="next" type="password" autoComplete="new-password" required />
       <Field label="Repite la contraseña nueva" name="repeat" type="password" autoComplete="new-password" required />

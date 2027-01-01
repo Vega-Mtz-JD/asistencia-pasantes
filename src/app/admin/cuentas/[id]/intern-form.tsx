@@ -19,7 +19,7 @@ export function InternForm({
   const [rows, setRows] = useState(() =>
     (intern?.schedule ?? DEFAULT_SCHEDULE).map((block, key) => ({ ...block, key })),
   );
-  const { result, error, pending, onSubmit } = useFormAction((data) => saveInternAction(userId, data));
+  const { result, error, pending, form } = useFormAction((data) => saveInternAction(userId, data));
 
   const change = (key: number, patch: Partial<ScheduleBlock>) =>
     setRows((all) => all.map((row) => (row.key === key ? { ...row, ...patch } : row)));
@@ -41,7 +41,7 @@ export function InternForm({
     );
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-6">
+    <form {...form} className="grid gap-6">
       <h2 className="text-2xl font-semibold">Datos de la pasantía</h2>
       <div className="grid gap-5 sm:grid-cols-2">
         <SelectField label="Área" name="areaId" defaultValue={intern?.areaId ?? ""} required>

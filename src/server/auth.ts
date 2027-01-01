@@ -5,6 +5,7 @@ import { nextCookies } from "better-auth/next-js";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
+import { consume } from "./rate-limit";
 
 const DAY = 60 * 60 * 24;
 
@@ -24,7 +25,7 @@ export const auth = betterAuth({
   disabledPaths: ["/sign-up/email", "/update-user", "/change-password"],
   rateLimit: {
     enabled: process.env.NODE_ENV !== "development",
-    storage: "database",
+    customStorage: { consume },
     window: 60,
     max: 100,
     // Por IP. Toda la oficina sale por la misma, así que debe alcanzar para varios a la vez.
