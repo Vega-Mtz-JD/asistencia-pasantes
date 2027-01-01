@@ -4,7 +4,7 @@ Sistema web para registrar la asistencia de pasantes. Reemplaza las fotos por Wh
 
 ![Pantalla de ingreso, con el Illimani de fondo](docs/capturas/ingreso.png)
 
-**Estado:** etapa 4 de 5. Los pasantes marcan, los funcionarios los verifican con un QR, el supervisor cierra los días acumulados y cada responsable ve avisos e informes. Falta el piloto con pasantes reales.
+**Estado:** etapa 5 de 5, en preparación. Los pasantes marcan, los funcionarios los verifican con un QR, el supervisor cierra los días acumulados y cada responsable ve avisos e informes. Lo que sigue es el [piloto](docs/piloto/README.md) con pasantes reales.
 
 ## Cómo se marca
 
@@ -42,7 +42,7 @@ En el celular se puede instalar desde el menú del navegador, con **Agregar a pa
 | Aceptado | Cuenta en las horas | Solo el supervisor puede reabrirlo |
 | No vino, Justificado | Cerrado, sin sumar horas | Solo el supervisor puede reabrirlo |
 
-Una corrección propone cómo debió quedar el día completo. Si se acepta, las marcas originales se guardan anuladas y el día dice **Corregido**.
+Una corrección propone cómo debió quedar el día completo. Mientras nadie la resuelva, el pasante puede retirarla. Si se acepta, las marcas originales se guardan anuladas y el día dice **Corregido**.
 
 ## Avisos e informes
 
