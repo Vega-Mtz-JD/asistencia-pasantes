@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { db, type Tx } from "@/db";
 import { interns, schedules, user, workdays } from "@/db/schema";
 import type { DaySchedule } from "@/lib/day";
@@ -98,4 +98,19 @@ export async function ensureWorkdays(internId: string, now: Date): Promise<void>
     .select({ syncedThrough: interns.syncedThrough }).from(interns).where(eq(interns.userId, internId));
   if (!intern || (intern.syncedThrough && intern.syncedThrough >= addDays(laPazDate(now), -1))) return;
   await db.transaction((tx) => syncWorkdays(tx, internId, now));
+}
+
+/** Lo mismo para varios pasantes, con una sola consulta para saber a quién le faltan días. */
+export async function ensureAll(internIds: string[], now: Date): Promise<void> {
+  if (!internIds.length) return;
+  const yesterday = addDays(laPazDate(now), -1);
+  const behind = await db
+    .select({ id: interns.userId })
+    .from(interns)
+    .innerJoin(user, eq(user.id, interns.userId))
+    .where(and(
+      inArray(interns.userId, internIds), user.active,
+      or(isNull(interns.syncedThrough), lt(interns.syncedThrough, yesterday)),
+    ));
+  for (const { id } of behind) await db.transaction((tx) => syncWorkdays(tx, id, now));
 }

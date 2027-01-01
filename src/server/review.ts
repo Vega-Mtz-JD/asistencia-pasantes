@@ -13,7 +13,7 @@ import { marksByDay, type MarkView } from "./attendance";
 import { logAudit } from "./audit";
 import { UserError } from "./errors";
 import { getIntern } from "./organization";
-import { ensureWorkdays, hasPendingCorrection, isVisible } from "./workdays";
+import { ensureAll, ensureWorkdays, hasPendingCorrection, isVisible } from "./workdays";
 
 /** Un día y la versión que la persona tenía en pantalla. */
 export type DayRef = { id: string; version: number };
@@ -70,7 +70,7 @@ export async function assertAssigned(from: Db | Tx, supervisorId: string, intern
 }
 
 /** Días con lo necesario para mostrarlos o decidir, en orden. */
-async function loadDays(from: Db | Tx, where: SQL | undefined): Promise<ReviewDay[]> {
+export async function loadDays(from: Db | Tx, where: SQL | undefined): Promise<ReviewDay[]> {
   const rows = await from
     .select({ ...getTableColumns(workdays), holiday: holidays.name, visible: isVisible })
     .from(workdays)
@@ -161,7 +161,7 @@ export async function listReviewable(
     .where(assignedTo(supervisorId))
     .orderBy(asc(user.name));
   if (!people.length) return [];
-  for (const { internId } of people) await ensureWorkdays(internId, now);
+  await ensureAll(people.map((person) => person.internId), now);
 
   const rows = await db
     .select({ internId: workdays.internId, date: workdays.date, status: workdays.status, asks: hasPendingCorrection })
