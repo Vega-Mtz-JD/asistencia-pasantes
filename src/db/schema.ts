@@ -1,0 +1,135 @@
+import { sql } from "drizzle-orm";
+import {
+  bigint, boolean, check, date, index, integer, jsonb, pgEnum, pgTable, smallint, text, time,
+  timestamp, uniqueIndex,
+} from "drizzle-orm/pg-core";
+import { ROLES } from "@/lib/roles";
+
+const id = () => text("id").primaryKey().$defaultFn(() => crypto.randomUUID());
+const at = (name: string) => timestamp(name, { withTimezone: true });
+const createdAt = () => at("created_at").notNull().defaultNow();
+const updatedAt = () => at("updated_at").notNull().defaultNow().$onUpdate(() => new Date());
+
+export const roleEnum = pgEnum("role", ROLES);
+
+// ---- Tablas de Better Auth. Los nombres exportados son los que la librería busca. ----
+
+export const user = pgTable("user", {
+  id: id(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  image: text("image"),
+  role: roleEnum("role").notNull(),
+  active: boolean("active").notNull().default(true),
+  mustChangePassword: boolean("must_change_password").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [check("user_email_normalized", sql`${t.email} = lower(btrim(${t.email}))`)]);
+
+export const session = pgTable("session", {
+  id: id(),
+  token: text("token").notNull().unique(),
+  userId: text("user_id").notNull().references(() => user.id),
+  expiresAt: at("expires_at").notNull(),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [index("session_user").on(t.userId)]);
+
+export const account = pgTable("account", {
+  id: id(),
+  accountId: text("account_id").notNull(),
+  providerId: text("provider_id").notNull(),
+  userId: text("user_id").notNull().references(() => user.id),
+  accessToken: text("access_token"),
+  refreshToken: text("refresh_token"),
+  idToken: text("id_token"),
+  accessTokenExpiresAt: at("access_token_expires_at"),
+  refreshTokenExpiresAt: at("refresh_token_expires_at"),
+  scope: text("scope"),
+  password: text("password"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [uniqueIndex("account_provider").on(t.providerId, t.accountId), index("account_user").on(t.userId)]);
+
+export const verification = pgTable("verification", {
+  id: id(),
+  identifier: text("identifier").notNull(),
+  value: text("value").notNull(),
+  expiresAt: at("expires_at").notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [index("verification_identifier").on(t.identifier)]);
+
+export const rateLimit = pgTable("rate_limit", {
+  id: id(),
+  key: text("key").notNull().unique(),
+  count: integer("count").notNull(),
+  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+});
+
+// ---- Organización ----
+
+export const areas = pgTable("areas", {
+  id: id(),
+  name: text("name").notNull().unique(),
+  floor: text("floor").notNull(),
+});
+
+export const interns = pgTable("interns", {
+  userId: text("user_id").primaryKey().references(() => user.id),
+  areaId: text("area_id").notNull().references(() => areas.id),
+  career: text("career").notNull(),
+  startDate: date("start_date").notNull(),
+  endDate: date("end_date"),
+  toleranceMinutes: integer("tolerance_minutes").notNull().default(15),
+}, (t) => [
+  check("intern_dates", sql`${t.endDate} is null or ${t.endDate} >= ${t.startDate}`),
+  check("intern_tolerance", sql`${t.toleranceMinutes} between 0 and 120`),
+]);
+
+/** Un tramo de trabajo. Varias filas del mismo día son varios tramos. */
+export const schedules = pgTable("schedules", {
+  id: id(),
+  internId: text("intern_id").notNull().references(() => interns.userId),
+  /** 1 es lunes y 7 es domingo. */
+  weekday: smallint("weekday").notNull(),
+  startTime: time("start_time", { precision: 0 }).notNull(),
+  endTime: time("end_time", { precision: 0 }).notNull(),
+}, (t) => [
+  index("schedule_intern").on(t.internId),
+  check("schedule_weekday", sql`${t.weekday} between 1 and 7`),
+  check("schedule_order", sql`${t.endTime} > ${t.startTime}`),
+]);
+
+export const holidays = pgTable("holidays", {
+  date: date("date").primaryKey(),
+  name: text("name").notNull(),
+});
+
+/** Un supervisor u observador ve a un pasante suelto o a un área completa. */
+export const assignments = pgTable("assignments", {
+  id: id(),
+  assigneeId: text("assignee_id").notNull().references(() => user.id),
+  internId: text("intern_id").references(() => interns.userId),
+  areaId: text("area_id").references(() => areas.id),
+}, (t) => [
+  check("assignment_one_target", sql`num_nonnulls(${t.internId}, ${t.areaId}) = 1`),
+  uniqueIndex("assignment_intern").on(t.assigneeId, t.internId),
+  uniqueIndex("assignment_area").on(t.assigneeId, t.areaId),
+]);
+
+/** Solo inserciones: un trigger de la migración rechaza cambios y borrados. */
+export const auditLogs = pgTable("audit_logs", {
+  id: id(),
+  /** Nulo cuando la acción viene de la consola. */
+  actorId: text("actor_id").references(() => user.id),
+  action: text("action").notNull(),
+  entity: text("entity").notNull(),
+  entityId: text("entity_id").notNull(),
+  before: jsonb("before"),
+  after: jsonb("after"),
+  createdAt: createdAt(),
+}, (t) => [index("audit_entity").on(t.entity, t.entityId)]);
