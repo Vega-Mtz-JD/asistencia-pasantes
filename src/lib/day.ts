@@ -22,3 +22,37 @@ export type DaySchedule = {
   toleranceMinutes: number;
   blocks: { startTime: string; endTime: string }[];
 };
+
+export const DECISIONS = ["accept", "observe", "absent", "justify", "reopen"] as const;
+export type Decision = (typeof DECISIONS)[number];
+
+/** Cómo queda un día después de cada decisión. */
+export const DECISION_RESULT: Record<Decision, ReviewStatus> = {
+  accept: "accepted",
+  observe: "observed",
+  absent: "absent",
+  justify: "justified",
+  reopen: "pending",
+};
+
+export const REASONS = ["late", "absent", "left-early", "other"] as const;
+export type Reason = (typeof REASONS)[number];
+
+export const REASON_LABELS: Record<Reason, string> = {
+  late: "Llegó tarde",
+  absent: "No vino",
+  "left-early": "Se fue antes",
+  other: "Otro",
+};
+
+export function allowedDecisions(status: ReviewStatus, { hasMarks }: { hasMarks: boolean }): Decision[] {
+  if (isClosed(status)) return ["reopen"];
+  if (status === "pending") return hasMarks ? ["accept", "observe"] : ["absent", "justify", "observe"];
+  return hasMarks ? ["accept", "absent", "justify"] : ["absent", "justify"];
+}
+
+/** Último día antes del primero sin cerrar, o null. Recibe los días en orden. */
+export function reviewedThrough(days: { date: string; status: ReviewStatus }[]): string | null {
+  const open = days.findIndex((day) => !isClosed(day.status));
+  return (open === -1 ? days.at(-1) : days[open - 1])?.date ?? null;
+}

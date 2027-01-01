@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, type Db, type Tx } from "@/db";
 import { holidays, interns, marks, user, workdays } from "@/db/schema";
@@ -41,6 +41,18 @@ const positionInput = z.object({
   longitude: z.number().min(-180).max(180),
   accuracy: z.number().min(0),
 });
+
+/** Marcas de varios días, agrupadas por día. */
+export async function marksByDay(from: Db | Tx, workdayIds: string[]): Promise<Map<string, MarkView[]>> {
+  const rows = await from
+    .select({ workdayId: marks.workdayId, ...view })
+    .from(marks)
+    .where(inArray(marks.workdayId, workdayIds))
+    .orderBy(asc(marks.markedAt));
+  const days = new Map<string, MarkView[]>();
+  for (const { workdayId, ...row } of rows) days.set(workdayId, [...(days.get(workdayId) ?? []), row]);
+  return days;
+}
 
 export const marksOf = (from: Db | Tx, internId: string, date: string): Promise<MarkView[]> =>
   from

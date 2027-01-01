@@ -3,7 +3,7 @@ import {
   bigint, boolean, check, date, doublePrecision, index, integer, jsonb, pgEnum, pgTable, smallint, text, time,
   timestamp, uniqueIndex,
 } from "drizzle-orm/pg-core";
-import { REVIEW_STATUSES, type DaySchedule } from "@/lib/day";
+import { DECISIONS, REASONS, REVIEW_STATUSES, type DaySchedule } from "@/lib/day";
 import { LOCATION_RESULTS } from "@/lib/location";
 import { ROLES } from "@/lib/roles";
 import { MARK_KINDS } from "@/lib/workday";
@@ -180,6 +180,23 @@ export const verifications = pgTable("verifications", {
   verifierId: text("verifier_id").notNull().references(() => user.id),
   verifiedAt: at("verified_at").notNull(),
 }, (t) => [uniqueIndex("verification_once").on(t.markId, t.verifierId)]);
+
+export const decisionEnum = pgEnum("review_decision", DECISIONS);
+export const reasonEnum = pgEnum("review_reason", REASONS);
+
+/** Cada decisión de un supervisor sobre un día, y lo que respondió el pasante. */
+export const reviews = pgTable("reviews", {
+  id: id(),
+  workdayId: text("workday_id").notNull().references(() => workdays.id),
+  supervisorId: text("supervisor_id").notNull().references(() => user.id),
+  decision: decisionEnum("decision").notNull(),
+  reason: reasonEnum("reason"),
+  comment: text("comment"),
+  createdAt: at("created_at").notNull(),
+  /** Nulo con fecha significa "es correcto". */
+  response: text("response"),
+  respondedAt: at("responded_at"),
+}, (t) => [index("review_workday").on(t.workdayId, t.createdAt)]);
 
 /** Solo inserciones: un trigger de la migración rechaza cambios y borrados. */
 export const auditLogs = pgTable("audit_logs", {

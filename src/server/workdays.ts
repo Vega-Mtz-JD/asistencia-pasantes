@@ -5,6 +5,21 @@ import type { DaySchedule } from "@/lib/day";
 import { addDays, laPazDate, weekdayOf } from "@/lib/time";
 
 /**
+ * Si un día se muestra: tiene marcas, ya se decidió algo, o se esperaba al pasante.
+ * La consulta debe unir `interns`.
+ */
+export const isVisible = sql`(
+  workdays.status <> 'pending'
+  or exists (select 1 from marks where marks.workday_id = workdays.id)
+  or (
+    workdays.schedule is not null
+    and workdays.date >= interns.start_date
+    and (interns.end_date is null or workdays.date <= interns.end_date)
+    and not exists (select 1 from holidays where holidays.date = workdays.date)
+  )
+)`;
+
+/**
  * Guarda los días en que se esperaba al pasante, hasta ayer, con el horario que regía.
  * Así un horario nuevo no cambia el pasado. Feriados y fechas de la pasantía no se miran
  * aquí sino al mostrar, porque pueden corregirse después.

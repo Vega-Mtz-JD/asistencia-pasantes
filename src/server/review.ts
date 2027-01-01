@@ -1,0 +1,262 @@
+import { and, asc, desc, eq, getTableColumns, inArray, lt, sql, type SQL } from "drizzle-orm";
+import { z } from "zod";
+import { db, type Db, type Tx } from "@/db";
+import { areas, interns, reviews, user, workdays } from "@/db/schema";
+import {
+  allowedDecisions, countsHours, DECISION_RESULT, DECISIONS, isClosed, REASONS, reviewedThrough,
+  type DaySchedule, type Decision, type Reason, type ReviewStatus,
+} from "@/lib/day";
+import { laPazDate } from "@/lib/time";
+import { toSegments, type Segment } from "@/lib/workday";
+import { marksByDay, type MarkView } from "./attendance";
+import { logAudit } from "./audit";
+import { UserError } from "./errors";
+import { ensureWorkdays, isVisible } from "./workdays";
+
+/** Un día y la versión que la persona tenía en pantalla. */
+export type DayRef = { id: string; version: number };
+
+export type ReviewDay = DayRef & {
+  date: string;
+  status: ReviewStatus;
+  segments: Segment[];
+  marks: MarkView[];
+  minutes: number;
+  /** Horario de ese día. Vacío si no se lo esperaba. */
+  schedule: DaySchedule["blocks"];
+  description: string | null;
+  /** Tiene marcas y la última es una salida. */
+  complete: boolean;
+  lastReview: {
+    decision: Decision;
+    reason: Reason | null;
+    comment: string | null;
+    response: string | null;
+    by: string;
+  } | null;
+};
+
+const CHANGED = "Un día cambió mientras lo revisabas. Mira la lista de nuevo.";
+const RELOAD = "Recarga la página e intenta de nuevo.";
+
+/** Si el supervisor tiene asignado al pasante de la fila, directamente o por su área. */
+const assignedTo = (supervisorId: string) => sql`exists (
+  select 1 from assignments join "user" on "user".id = assignments.assignee_id
+  where assignments.assignee_id = ${supervisorId}
+    and "user".role = 'supervisor' and "user".active
+    and (assignments.intern_id = interns.user_id or assignments.area_id = interns.area_id)
+)`;
+
+export async function assertAssigned(from: Db | Tx, supervisorId: string, internId: string): Promise<void> {
+  if (!(await from.$count(interns, and(eq(interns.userId, internId), assignedTo(supervisorId)))))
+    throw new UserError("Este pasante ya no está asignado a ti.");
+}
+
+/** Días con lo necesario para mostrarlos o decidir, en orden. */
+export async function loadDays(from: Db | Tx, where: SQL | undefined): Promise<ReviewDay[]> {
+  const rows = await from
+    .select(getTableColumns(workdays))
+    .from(workdays)
+    .innerJoin(interns, eq(interns.userId, workdays.internId))
+    .where(and(isVisible, where))
+    .orderBy(asc(workdays.date));
+  if (!rows.length) return [];
+  const ids = rows.map((row) => row.id);
+  const marks = await marksByDay(from, ids);
+  const last = await from
+    .selectDistinctOn([reviews.workdayId], {
+      workdayId: reviews.workdayId, decision: reviews.decision, reason: reviews.reason,
+      comment: reviews.comment, response: reviews.response, by: user.name,
+    })
+    .from(reviews)
+    .innerJoin(user, eq(user.id, reviews.supervisorId))
+    .where(inArray(reviews.workdayId, ids))
+    .orderBy(reviews.workdayId, desc(reviews.createdAt));
+  const lastReviews = new Map(last.map(({ workdayId, ...review }) => [workdayId, review]));
+
+  return rows.map(({ id, version, date, status, schedule, description }) => {
+    const own = marks.get(id) ?? [];
+    const segments = toSegments(own);
+    return {
+      id, version, date, status, segments, marks: own, description,
+      minutes: countsHours(status)
+        ? segments.reduce((sum, segment) => sum + (segment.minutes ?? 0), 0) : 0,
+      schedule: schedule?.blocks ?? [],
+      complete: segments.length > 0 && segments.at(-1)!.end !== null,
+      lastReview: lastReviews.get(id) ?? null,
+    };
+  });
+}
+
+/** Pasantes asignados y cuánto falta revisar de cada uno. Primero los que respondieron. */
+export async function listReviewable(
+  supervisorId: string,
+  now = new Date(),
+): Promise<{
+  internId: string; name: string; areaName: string;
+  pending: number; answered: number; reviewedThrough: string | null;
+}[]> {
+  const people = await db
+    .select({ internId: interns.userId, name: user.name, areaName: areas.name, active: user.active })
+    .from(interns)
+    .innerJoin(user, eq(user.id, interns.userId))
+    .innerJoin(areas, eq(areas.id, interns.areaId))
+    .where(assignedTo(supervisorId))
+    .orderBy(asc(user.name));
+  if (!people.length) return [];
+  for (const { internId } of people) await ensureWorkdays(internId, now);
+
+  const rows = await db
+    .select({ internId: workdays.internId, date: workdays.date, status: workdays.status })
+    .from(workdays)
+    .innerJoin(interns, eq(interns.userId, workdays.internId))
+    .where(and(
+      inArray(workdays.internId, people.map((person) => person.internId)),
+      lt(workdays.date, laPazDate(now)), isVisible,
+    ))
+    .orderBy(asc(workdays.date));
+  const byIntern = Map.groupBy(rows, (row) => row.internId);
+
+  return people
+    .map(({ active, ...person }) => {
+      const days = byIntern.get(person.internId) ?? [];
+      return {
+        ...person, active,
+        pending: days.filter((day) => !isClosed(day.status)).length,
+        answered: days.filter((day) => day.status === "answered").length,
+        reviewedThrough: reviewedThrough(days),
+      };
+    })
+    // Quien ya se fue aparece solo mientras le falten días por cerrar.
+    .filter((person) => person.active || person.pending > 0)
+    .map(({ internId, name, areaName, pending, answered, reviewedThrough }) =>
+      ({ internId, name, areaName, pending, answered, reviewedThrough }))
+    .sort((a, b) => Number(b.answered > 0) - Number(a.answered > 0) || Number(b.pending > 0) - Number(a.pending > 0));
+}
+
+/** Días sin cerrar de un pasante, o todos los de un mes. Null si no está asignado. */
+export async function getReview(
+  supervisorId: string,
+  internId: string,
+  month?: string,
+  now = new Date(),
+): Promise<{ name: string; days: ReviewDay[]; reviewedThrough: string | null } | null> {
+  const [intern] = await db
+    .select({ name: user.name })
+    .from(interns)
+    .innerJoin(user, eq(user.id, interns.userId))
+    .where(and(eq(interns.userId, internId), assignedTo(supervisorId)));
+  if (!intern) return null;
+  await ensureWorkdays(internId, now);
+
+  const past = and(eq(workdays.internId, internId), lt(workdays.date, laPazDate(now)));
+  const all = await db
+    .select({ date: workdays.date, status: workdays.status })
+    .from(workdays)
+    .innerJoin(interns, eq(interns.userId, workdays.internId))
+    .where(and(past, isVisible))
+    .orderBy(asc(workdays.date));
+  const days = await loadDays(
+    db,
+    month
+      ? and(past, sql`to_char(${workdays.date}, 'YYYY-MM') = ${month}`)
+      : and(past, inArray(workdays.status, ["pending", "observed", "answered"])),
+  );
+  return { ...intern, days, reviewedThrough: reviewedThrough(all) };
+}
+
+const refsInput = z.array(z.object({ id: z.string(), version: z.int() })).max(1000);
+
+/** Bloquea los días enviados que todavía son de ese pasante, ya pasaron y se muestran. */
+async function lockDays(tx: Tx, internId: string, refs: DayRef[], now: Date) {
+  const parsed = refsInput.safeParse(refs);
+  if (!parsed.success) throw new UserError(RELOAD);
+  const versions = new Map(parsed.data.map(({ id, version }) => [id, version]));
+  if (!versions.size) return { versions, days: [] };
+  const mine = and(
+    eq(workdays.internId, internId), inArray(workdays.id, [...versions.keys()]),
+    lt(workdays.date, laPazDate(now)),
+  );
+  // En orden de fecha, para que dos supervisores no se esperen mutuamente.
+  await tx.select({ id: workdays.id }).from(workdays).where(mine).orderBy(asc(workdays.date)).for("no key update");
+  return { versions, days: await loadDays(tx, mine) };
+}
+
+async function record(
+  tx: Tx, supervisorId: string, days: ReviewDay[],
+  input: { decision: Decision; reason?: Reason | null; comment?: string | null }, now: Date,
+): Promise<void> {
+  const { decision, reason = null, comment = null } = input;
+  const status = DECISION_RESULT[decision];
+  for (const day of days) {
+    await tx
+      .update(workdays).set({ status, version: day.version + 1 }).where(eq(workdays.id, day.id));
+    await tx
+      .insert(reviews).values({ workdayId: day.id, supervisorId, decision, reason, comment, createdAt: now });
+    await logAudit(tx, {
+      actorId: supervisorId, action: `workday.${decision}`, entity: "workday", entityId: day.id,
+      before: { status: day.status }, after: { status, reason, comment },
+    });
+  }
+}
+
+/**
+ * Acepta los días completos que la persona vio. Los que tienen dudas quedan a la vista;
+ * los que cambiaron mientras tanto se cuentan aparte.
+ */
+export async function acceptAll(
+  supervisorId: string,
+  internId: string,
+  seen: DayRef[],
+  now = new Date(),
+): Promise<{ accepted: number; changed: number }> {
+  return db.transaction(async (tx) => {
+    await assertAssigned(tx, supervisorId, internId);
+    const { versions, days } = await lockDays(tx, internId, seen, now);
+    const same = days.filter((day) => versions.get(day.id) === day.version);
+    const ready = same.filter(canAcceptAll);
+    await record(tx, supervisorId, ready, { decision: "accept" }, now);
+    return { accepted: ready.length, changed: versions.size - same.length };
+  });
+}
+
+/** Si "Aceptar todo" cierra este día. */
+export const canAcceptAll = (day: ReviewDay) => day.status === "pending" && day.complete;
+
+const decisionInput = z.object({
+  decision: z.enum(DECISIONS, RELOAD),
+  reason: z.enum(REASONS, "Elige un motivo.").optional(),
+  comment: z
+    .string(RELOAD)
+    .transform((text) => text.replace(/\r\n/g, "\n").trim() || null)
+    .refine((text) => !text || text.length <= 500, "Usa como máximo 500 caracteres.")
+    .optional(),
+});
+
+/** Una decisión para uno o varios días. Se aplica a todos o a ninguno. */
+export async function decide(
+  supervisorId: string,
+  internId: string,
+  refs: DayRef[],
+  input: { decision: Decision; reason?: Reason; comment?: string },
+  now = new Date(),
+): Promise<void> {
+  const parsed = decisionInput.safeParse(input);
+  if (!parsed.success) throw new UserError(parsed.error.issues[0].message);
+  const { decision, comment } = parsed.data;
+  const reason = decision === "observe" ? parsed.data.reason : undefined;
+  if (decision === "observe" && !reason) throw new UserError("Elige un motivo.");
+  if ((decision === "reopen" || reason === "other") && !comment)
+    throw new UserError("Escribe un comentario.");
+
+  await db.transaction(async (tx) => {
+    await assertAssigned(tx, supervisorId, internId);
+    const { versions, days } = await lockDays(tx, internId, refs, now);
+    if (!versions.size) throw new UserError("Elige al menos un día.");
+    if (days.length !== versions.size || days.some((day) => versions.get(day.id) !== day.version))
+      throw new UserError(CHANGED);
+    if (!days.every((day) => allowedDecisions(day.status, { hasMarks: day.marks.length > 0 }).includes(decision)))
+      throw new UserError("Esa opción no corresponde a todos los días elegidos.");
+    await record(tx, supervisorId, days, { decision, reason, comment }, now);
+  });
+}
