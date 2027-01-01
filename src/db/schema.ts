@@ -175,6 +175,8 @@ export const corrections = pgTable("corrections", {
   workdayId: text("workday_id").notNull().references(() => workdays.id),
   proposed: jsonb("proposed").$type<Proposed>().notNull(),
   reason: text("reason").notNull(),
+  /** Qué hizo ese día, si también lo envió. */
+  description: text("description"),
   status: correctionStatusEnum("status").notNull().default("pending"),
   createdAt: at("created_at").notNull(),
   decidedBy: text("decided_by").references(() => user.id),

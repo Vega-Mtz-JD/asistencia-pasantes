@@ -4,8 +4,11 @@ export type Proposed = { start: string; end: string | null }[];
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const MAX_SEGMENTS = 6;
 
-/** Primer problema del día propuesto, o null si se puede pedir. */
-export function validateProposed(proposed: Proposed, current: Proposed): string | null {
+/** Primer problema del día propuesto, o null si se puede enviar. `described`: cambió lo que hizo. */
+export function validateProposed(
+  proposed: Proposed, current: Proposed, { described = false }: { described?: boolean } = {},
+): string | null {
+  if (!proposed.length && !current.length) return "Escribe las horas de ese día.";
   if (proposed.length > MAX_SEGMENTS) return `Usa como máximo ${MAX_SEGMENTS} tramos.`;
   for (const [i, { start, end }] of proposed.entries()) {
     if (!TIME.test(start) || (end !== null && !TIME.test(end))) return "Escribe todas las horas.";
@@ -15,5 +18,5 @@ export function validateProposed(proposed: Proposed, current: Proposed): string 
   }
   const same = proposed.length === current.length
     && proposed.every(({ start, end }, i) => start === current[i].start && end === current[i].end);
-  return same ? "No cambiaste ninguna hora." : null;
+  return same && !described ? "No cambiaste nada." : null;
 }

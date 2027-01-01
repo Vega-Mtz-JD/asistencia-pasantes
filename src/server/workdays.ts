@@ -31,7 +31,7 @@ export const sinceOf = (startDate: string, createdAt: Date): string => {
 };
 
 /** Los tramos del horario actual, por día de la semana. */
-async function weekOf(tx: Tx, internId: string): Promise<Map<number, DaySchedule["blocks"]>> {
+export async function weekOf(tx: Tx, internId: string): Promise<Map<number, DaySchedule["blocks"]>> {
   const blocks = await tx
     .select().from(schedules).where(eq(schedules.internId, internId)).orderBy(asc(schedules.startTime));
   const byWeekday = new Map<number, DaySchedule["blocks"]>();

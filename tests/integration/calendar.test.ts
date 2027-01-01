@@ -84,7 +84,7 @@ describe("calendario del pasante", () => {
     expect(await getOwnDay(ana, "2027-01-04", now)).toEqual({ day: null, isToday: false });
     expect(await getOwnDay(ana, "2027-01-03", now)).toBeNull();
     await requestCorrection(ana, "2027-01-04", {
-      proposed: [{ start: "08:00", end: "12:00" }], reason: "No tenía cuenta", version: null,
+      proposed: [{ start: "08:00", end: "12:00" }], reason: "No tenía cuenta", description: "Redes", version: null,
     }, now);
     expect((await getCalendar(ana, "2027-01", now))!.days[3]).toMatchObject({ state: "review", filledLater: true });
   });

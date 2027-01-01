@@ -8,11 +8,14 @@ import { MAX_SEGMENTS, type Proposed } from "@/lib/correction";
 type Row = { key: number; start: string; end: string };
 
 /** El día completo como debió quedar: se cambian, agregan o quitan tramos. */
-export function CorrectionForm({ current, pending, error, onSubmit, onCancel }: {
+export function CorrectionForm({ current, filling, description, pending, error, onSubmit, onCancel }: {
   current: Proposed;
+  /** El día no tiene marcas: se llena desde cero. */
+  filling: boolean;
+  description: string;
   pending: boolean;
   error: string | null;
-  onSubmit: (proposed: Proposed, reason: string) => void;
+  onSubmit: (input: { proposed: Proposed; description: string; reason: string }) => void;
   onCancel: () => void;
 }) {
   /** Los tramos agregados después empiezan aquí. */
@@ -30,16 +33,18 @@ export function CorrectionForm({ current, pending, error, onSubmit, onCancel }: 
   return (
     <form className="grid gap-5" onSubmit={(event) => {
       event.preventDefault();
-      onSubmit(
-        rows
+      const data = new FormData(event.currentTarget);
+      onSubmit({
+        proposed: rows
           .map(({ start, end }) => ({ start, end: end || null }))
           // La mañana olvidada suele escribirse al final. Una hora vacía queda última.
           .sort((a, b) => (a.start || "99").localeCompare(b.start || "99")),
-        String(new FormData(event.currentTarget).get("reason")),
-      );
+        description: String(data.get("description")),
+        reason: String(data.get("reason") ?? ""),
+      });
     }}>
-      <h2 ref={heading} tabIndex={-1} className="text-2xl font-semibold outline-none">Cómo debió quedar</h2>
-      {rows.length === 0 && <p>Sin registro: se quitarán todas las horas de este día.</p>}
+      <h2 ref={heading} tabIndex={-1} className="text-2xl font-semibold outline-none">{filling ? "Llenar este día" : "Cómo debió quedar"}</h2>
+      {rows.length === 0 && !filling && <p>Sin registro: se quitarán todas las horas de este día.</p>}
       {rows.map(({ key, start, end }, i) => (
         <fieldset key={key} className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
           <legend className="sr-only">Tramo {i + 1}</legend>
@@ -62,11 +67,12 @@ export function CorrectionForm({ current, pending, error, onSubmit, onCancel }: 
           Agregar tramo
         </Button>
       )}
-      <TextField label="Motivo" name="reason" rows={2} maxLength={500} />
+      <TextField label="Qué hiciste ese día" name="description" rows={3} maxLength={500} defaultValue={description} />
+      {!filling && <TextField label="Motivo del cambio" name="reason" rows={2} maxLength={500} />}
       <FormError>{error}</FormError>
       <div className="flex flex-wrap gap-3">
         <Button type="submit" className="h-11 px-5" disabled={pending}>
-          {pending ? "Enviando…" : "Pedir corrección"}
+          {pending ? "Enviando…" : "Enviar a mi supervisor"}
         </Button>
         <Button variant="outline" className="h-11 px-5" disabled={pending} onClick={onCancel}>Cancelar</Button>
       </div>

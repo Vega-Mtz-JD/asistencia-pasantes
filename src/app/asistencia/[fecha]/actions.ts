@@ -21,7 +21,7 @@ export async function respondAction(day: DayRef, text: string | null) {
 
 export async function requestCorrectionAction(
   date: string,
-  input: { proposed: Proposed; reason: string; version: number | null },
+  input: { proposed: Proposed; reason: string; description: string; version: number | null },
 ) {
   return asIntern((id) => requestCorrection(id, date, input));
 }

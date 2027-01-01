@@ -105,7 +105,7 @@ test("observador: mira sin poder decidir, y solo a sus asignados", async ({ page
   await enter(page, viewer);
   await page.goto(`/informes/${ana.userId}?${whole}`);
   await expectWeek(page);
-  await expect(main(page).getByRole("button", { name: /Aceptar|Observar|Reabrir|No vino/ })).toHaveCount(0);
+  await expect(main(page).getByRole("button", { name: /Aceptar|Pedir corrección|Reabrir|No vino/ })).toHaveCount(0);
   await expect(main(page).getByRole("link", { name: "Revisar" })).toHaveCount(0);
   await page.goto(`/informes/${luis.userId}?${whole}`);
   await expect(page.getByText("No encontramos esa página")).toBeVisible();

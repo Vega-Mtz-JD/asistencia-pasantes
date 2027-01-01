@@ -4,7 +4,7 @@ export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
 
 export const REVIEW_LABELS: Record<ReviewStatus, string> = {
   pending: "Por revisar",
-  observed: "Observado",
+  observed: "Por corregir",
   answered: "Respondido",
   accepted: "Aceptado",
   absent: "No vino",
@@ -45,8 +45,14 @@ export const REASON_LABELS: Record<Reason, string> = {
   other: "Otro",
 };
 
-export function allowedDecisions(status: ReviewStatus, { hasMarks }: { hasMarks: boolean }): Decision[] {
+export function allowedDecisions(
+  status: ReviewStatus,
+  { hasMarks, asks = false }: { hasMarks: boolean; /** El pasante envió horas que esperan respuesta. */ asks?: boolean },
+): Decision[] {
   if (isClosed(status)) return ["reopen"];
+  if (asks) return ["accept", "observe"];
+  if (status === "answered")
+    return hasMarks ? ["accept", "observe", "absent", "justify"] : ["absent", "justify", "observe"];
   if (status === "pending") return hasMarks ? ["accept", "observe"] : ["absent", "justify", "observe"];
   return hasMarks ? ["accept", "absent", "justify"] : ["absent", "justify"];
 }
@@ -60,21 +66,22 @@ export function reviewedThrough(days: { date: string; status: ReviewStatus }[]):
 export const CORRECTION_STATUSES = ["pending", "accepted", "rejected", "withdrawn"] as const;
 export type CorrectionStatus = (typeof CORRECTION_STATUSES)[number];
 
-/** Una corrección sin resolver puede cambiar las marcas: el día no se cierra hasta entonces. */
+/** Envió cómo debió quedar el día y nadie lo resolvió. */
 export const awaitsCorrection = (day: { correction: { status: CorrectionStatus } | null }) =>
   day.correction?.status === "pending";
 
-/** Si "Aceptar todo" cierra este día: completo y como dice su horario. */
+/** Si "Aceptar todo" cierra este día: marcado ese mismo día, completo y como dice su horario. */
 export const canAcceptAll = (day: {
   status: ReviewStatus;
   complete: boolean;
   usual: boolean;
+  filledLater: boolean;
   correction: { status: CorrectionStatus } | null;
-}) => day.status === "pending" && day.complete && day.usual && !awaitsCorrection(day);
+}) => day.status === "pending" && !day.filledLater && day.complete && day.usual && !awaitsCorrection(day);
 
 export const DECISION_LABELS: Record<Decision, string> = {
   accept: "Aceptar",
-  observe: "Observar",
+  observe: "Pedir corrección",
   absent: "No vino",
   justify: "Justificado",
   reopen: "Reabrir",

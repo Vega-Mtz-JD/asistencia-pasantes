@@ -2,7 +2,7 @@ import { beforeEach, expect, test } from "vitest";
 import { describeAlert } from "@/lib/alert";
 import { listAlerts } from "@/server/alerts";
 import { mark } from "@/server/attendance";
-import { decideCorrection, requestCorrection } from "@/server/corrections";
+import { requestCorrection } from "@/server/corrections";
 import { saveOffice } from "@/server/office";
 import { saveArea, saveIntern, setAssignments } from "@/server/organization";
 import { acceptAll, decide, getOwnDay, getReview } from "@/server/review";
@@ -62,8 +62,8 @@ test("dos marcas que vienen de correcciones no comparten dispositivo", async () 
   for (const id of [ana, luis])
     for (const date of ["2027-01-04", "2027-01-05"]) {
       const version = (await getOwnDay(id, date, now))!.day!.version;
-      await requestCorrection(id, date, { proposed: [{ start: "08:00", end: "12:00" }], reason: "x", version }, now);
-      await decideCorrection(eva, (await getOwnDay(id, date, now))!.day!.correction!.id, { accept: true }, now);
+      await requestCorrection(id, date, { proposed: [{ start: "08:00", end: "12:00" }], reason: "x", description: "x", version }, now);
+      await decide(eva, id, [(await getOwnDay(id, date, now))!.day!], { decision: "accept" }, now);
     }
   expect(await alerts(admin)).toEqual({});
 });

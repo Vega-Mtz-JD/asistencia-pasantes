@@ -9,12 +9,13 @@ import {
 } from "@/lib/day";
 import { HALVES, isUsual, suggestHalves, type Halves } from "@/lib/shift";
 import { laPazDate, weekdayOf } from "@/lib/time";
-import { toSegments, type Segment } from "@/lib/workday";
+import { minutesOf, toSegments, type Segment } from "@/lib/workday";
+import { applyCorrection } from "./apply-correction";
 import { marksByDay, type MarkView } from "./attendance";
 import { logAudit } from "./audit";
 import { UserError } from "./errors";
 import { getIntern } from "./organization";
-import { ensureAll, ensureWorkdays, hasPendingCorrection, isVisible, sinceOf } from "./workdays";
+import { ensureAll, ensureWorkdays, hasPendingCorrection, isVisible, sinceOf, weekOf } from "./workdays";
 
 /** Un día y la versión que la persona tenía en pantalla. */
 export type DayRef = { id: string; version: number };
@@ -31,11 +32,11 @@ export type ReviewDay = DayRef & {
   /** Horario de ese día. Vacío si no se lo esperaba. */
   schedule: DaySchedule["blocks"];
   description: string | null;
-  /** Medios días que sugiere lo trabajado. Nulo sin marcas. */
+  /** Medios días que sugiere lo trabajado, o lo enviado si espera respuesta. Nulo sin horas. */
   suggested: Halves | null;
   /** Medios días que suma en la planilla. Nulo si no está aceptado. */
   halfDays: Halves | null;
-  /** Lo trabajado coincide con su horario. */
+  /** Esas mismas horas coinciden con su horario. */
   usual: boolean;
   /** Tiene marcas y la última es una salida. */
   complete: boolean;
@@ -52,6 +53,8 @@ export type ReviewDay = DayRef & {
     id: string;
     proposed: Proposed;
     reason: string;
+    /** Qué hizo ese día, si lo cambió. */
+    description: string | null;
     status: CorrectionStatus;
     comment: string | null;
   } | null;
@@ -61,7 +64,7 @@ export type ReviewDay = DayRef & {
   filledLater: boolean;
   /** Nombre del feriado, si lo es. */
   holiday: string | null;
-  /** Si entra en la revisión. Un domingo sin marcas puede existir solo por una corrección rechazada. */
+  /** Si entra en la revisión. Un domingo sin marcas puede existir solo por algo que el pasante retiró. */
   visible: boolean;
 };
 
@@ -85,6 +88,9 @@ export async function assertAssigned(from: Db | Tx, supervisorId: string, intern
   if (!(await from.$count(interns, and(eq(interns.userId, internId), assignedTo(supervisorId)))))
     throw new UserError("Este pasante ya no está asignado a ti.");
 }
+
+const minutesIn = (proposed: Proposed) =>
+  proposed.reduce((sum, { start, end }) => sum + (end ? minutesOf(end) - minutesOf(start) : 0), 0);
 
 /** Días con lo necesario para mostrarlos o decidir, en orden. */
 export async function loadDays(from: Db | Tx, where: SQL | undefined): Promise<ReviewDay[]> {
@@ -113,7 +119,7 @@ export async function loadDays(from: Db | Tx, where: SQL | undefined): Promise<R
   const asked = await from
     .select({
       workdayId: corrections.workdayId, id: corrections.id, proposed: corrections.proposed,
-      reason: corrections.reason, status: corrections.status, comment: corrections.comment,
+      reason: corrections.reason, description: corrections.description, status: corrections.status, comment: corrections.comment,
     })
     .from(corrections)
     .where(inArray(corrections.workdayId, ids))
@@ -125,15 +131,17 @@ export async function loadDays(from: Db | Tx, where: SQL | undefined): Promise<R
     const own = marks.get(id) ?? [];
     const segments = toSegments(own);
     const worked = segments.reduce((sum, segment) => sum + (segment.minutes ?? 0), 0);
-    const suggested = segments.length ? suggestHalves(worked) : null;
     const correction = lastCorrections.get(id) ?? null;
+    const sent = correction?.status === "pending" ? correction.proposed : null;
+    const toDecide = sent ? minutesIn(sent) : worked;
+    const suggested = (sent ?? segments).length ? suggestHalves(toDecide) : null;
     return {
       id, internId, version, date, status, segments, marks: own, description, holiday, visible,
       minutes: countsHours(status) ? worked : 0,
       suggested,
       // Los días aceptados antes de que se guardara usan la sugerencia.
       halfDays: status === "accepted" ? halfDays ?? suggested : null,
-      usual: isUsual(worked, holiday ? [] : schedule?.blocks ?? []),
+      usual: isUsual(toDecide, holiday ? [] : schedule?.blocks ?? []),
       schedule: schedule?.blocks ?? [],
       complete: segments.length > 0 && segments.at(-1)!.end !== null,
       lastReview: lastReviews.get(id) ?? null,
@@ -266,6 +274,45 @@ async function lockDays(tx: Tx, internId: string, refs: DayChoice[], now: Date) 
   return { versions, chosen, days: await loadDays(tx, and(mine, isVisible)) };
 }
 
+/** Los días anteriores a que el sistema lo conociera no tienen horario: se guarda al decidirlos. */
+async function saveSchedules(tx: Tx, internId: string, days: ReviewDay[]): Promise<void> {
+  const missing = days.filter((day) => !day.schedule.length);
+  if (!missing.length) return;
+  const [intern] = await tx
+    .select({ trackedFrom: interns.trackedFrom, toleranceMinutes: interns.toleranceMinutes, createdAt: user.createdAt })
+    .from(interns)
+    .innerJoin(user, eq(user.id, interns.userId))
+    .where(eq(interns.userId, internId));
+  const known = intern.trackedFrom ?? laPazDate(intern.createdAt);
+  const week = await weekOf(tx, internId);
+  for (const { id, date } of missing) {
+    const blocks = week.get(weekdayOf(date));
+    if (date < known && blocks)
+      await tx
+        .update(workdays)
+        .set({ schedule: { toleranceMinutes: intern.toleranceMinutes, blocks } })
+        .where(eq(workdays.id, id));
+  }
+}
+
+/** Cierra lo que envió el pasante junto con la decisión del día. */
+async function resolveCorrection(
+  tx: Tx, supervisorId: string, day: ReviewDay, { accept, comment }: { accept: boolean; comment: string | null }, now: Date,
+): Promise<void> {
+  const { id, proposed, description } = day.correction!;
+  const status = accept ? "accepted" : "rejected";
+  await tx
+    .update(corrections).set({ status, comment, decidedBy: supervisorId, decidedAt: now }).where(eq(corrections.id, id));
+  if (accept) {
+    await applyCorrection(tx, id, day, proposed);
+    if (description) await tx.update(workdays).set({ description }).where(eq(workdays.id, day.id));
+  }
+  await logAudit(tx, {
+    actorId: supervisorId, action: accept ? "correction.accept" : "correction.reject",
+    entity: "correction", entityId: id, before: { description: day.description }, after: { status, comment, description },
+  });
+}
+
 async function record(
   tx: Tx, supervisorId: string, days: ReviewDay[],
   input: { decision: Decision; reason?: Reason | null; comment?: string | null }, now: Date,
@@ -319,7 +366,10 @@ const decisionInput = z.object({
   comment: note.optional(),
 });
 
-/** Una decisión para uno o varios días. Se aplica a todos o a ninguno. */
+/**
+ * Una decisión para uno o varios días. Se aplica a todos o a ninguno. Si el pasante envió cómo
+ * debió quedar un día, aceptar lo aplica y cierra; pedir corrección se lo devuelve con un comentario.
+ */
 export async function decide(
   supervisorId: string,
   internId: string,
@@ -341,9 +391,17 @@ export async function decide(
     if (!versions.size) throw new UserError("Elige al menos un día.");
     if (days.length !== versions.size || days.some((day) => versions.get(day.id) !== day.version))
       throw new UserError(CHANGED);
-    if (days.some(awaitsCorrection)) throw new UserError("Resuelve primero la corrección de ese día.");
-    if (!days.every((day) => allowedDecisions(day.status, { hasMarks: day.marks.length > 0 }).includes(decision)))
+    if (!days.every((day) => allowedDecisions(day.status, { hasMarks: day.marks.length > 0, asks: awaitsCorrection(day) }).includes(decision)))
       throw new UserError("Esa opción no corresponde a todos los días elegidos.");
-    await record(tx, supervisorId, days, { decision, reason, comment }, now, chosen);
+    const sent = days.filter(awaitsCorrection);
+    if (sent.length && decision === "observe" && !comment) throw new UserError("Escribe qué debe corregir.");
+    await saveSchedules(tx, internId, days);
+    for (const day of sent)
+      await resolveCorrection(tx, supervisorId, day, { accept: decision === "accept", comment: comment ?? null }, now);
+    // Aceptar que ese día no hubo horas es cerrarlo sin asistencia.
+    const empty = decision === "accept" ? sent.filter((day) => !day.correction!.proposed.length) : [];
+    const rest = days.filter((day) => !empty.includes(day));
+    await record(tx, supervisorId, rest, { decision, reason, comment }, now, chosen);
+    await record(tx, supervisorId, empty, { decision: "absent", comment }, now);
   });
 }

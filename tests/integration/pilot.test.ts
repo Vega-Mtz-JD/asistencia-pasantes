@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "vitest";
 import { mark } from "@/server/attendance";
-import { decideCorrection, requestCorrection, withdrawCorrection } from "@/server/corrections";
+import { requestCorrection, withdrawCorrection } from "@/server/corrections";
 import { saveOffice } from "@/server/office";
 import { saveArea, saveHoliday, saveIntern, setAssignments } from "@/server/organization";
 import { describePilot, pilotSummary } from "@/server/pilot";
@@ -51,7 +51,7 @@ test("una semana conocida", async () => {
   // 6: feriado. 7: sin registro, que resultó justificado. 8: sin registro y nadie lo decidió.
   await saveHoliday(admin, { date: "2027-01-06", name: "Feriado" });
   await withdrawCorrection(ana, await ask(4, on(5)), on(5));
-  await decideCorrection(eva, await ask(5, on(6)), { accept: true }, on(6));
+  await ask(5, on(6));
   await decide(eva, ana, [await day(4, on(6))], { decision: "accept" }, on(6));
   await decide(eva, ana, [await day(5, on(9))], { decision: "accept" }, on(9));
   await decide(eva, ana, [await day(7, on(9))], { decision: "justify" }, on(9));

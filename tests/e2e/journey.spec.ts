@@ -42,23 +42,21 @@ test("de la marca a la aceptación", async ({ browser, baseURL }) => {
   await supervisor.goto("/revision");
   await supervisor.getByRole("link", { name: /Ana/ }).click();
   await expect(supervisor.getByRole("listitem")).toContainText("verificó Luis");
-  await supervisor.getByRole("button", { name: `Observar, ${day}` }).click();
+  await supervisor.getByRole("button", { name: `Pedir corrección, ${day}` }).click();
   await supervisor.getByLabel("Motivo").selectOption("Otro");
   await supervisor.getByLabel("Comentario (opcional)").fill("¿A qué hora saliste?");
-  await supervisor.getByRole("button", { name: "Enviar observación" }).click();
-  await expect(supervisor.getByText("Observación enviada.")).toBeVisible();
+  await supervisor.getByRole("button", { name: "Enviar al pasante" }).click();
+  await expect(supervisor.getByText("Corrección pedida.")).toBeVisible();
 
   await intern.goto("/inicio");
-  await intern.getByRole("link", { name: /Tu supervisor tiene una pregunta/ }).click();
-  await intern.getByRole("button", { name: "Corregir las horas" }).click();
+  await intern.getByRole("link", { name: /Tu supervisor te pide corregir/ }).click();
+  await intern.getByRole("button", { name: "Corregir este día" }).click();
   await intern.getByLabel("Salida 1").fill("12:30");
   await intern.getByLabel("Motivo").fill("Olvidé marcar");
-  await intern.getByRole("button", { name: "Pedir corrección" }).click();
-  await expect(intern.getByText("Corrección pedida.")).toBeVisible();
+  await intern.getByRole("button", { name: "Enviar a mi supervisor" }).click();
+  await expect(intern.getByText("Enviado. Tu supervisor lo revisará.")).toBeVisible();
 
   await supervisor.reload();
-  await supervisor.getByRole("button", { name: `Aceptar corrección, ${day}` }).click();
-  await expect(supervisor.getByText("Corrección aceptada.")).toBeVisible();
   await supervisor.getByRole("button", { name: `Aceptar, ${day}` }).click();
   await expect(supervisor.getByText(`Todo revisado hasta el ${day}.`)).toBeVisible();
 

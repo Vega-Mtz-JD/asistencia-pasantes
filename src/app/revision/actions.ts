@@ -3,7 +3,6 @@
 import { refresh } from "next/cache";
 import type { Decision, Reason } from "@/lib/day";
 import { run, type ActionResult } from "@/server/action";
-import { decideCorrection } from "@/server/corrections";
 import { requireUser } from "@/server/guard";
 import { acceptAll, decide, type DayChoice, type DayRef } from "@/server/review";
 
@@ -25,11 +24,4 @@ export async function decideAction(
   input: { decision: Decision; reason?: Reason; comment?: string },
 ) {
   return asSupervisor((id) => decide(id, internId, days, input));
-}
-
-export async function decideCorrectionAction(
-  correctionId: string,
-  input: { accept: boolean; comment?: string },
-) {
-  return asSupervisor((id) => decideCorrection(id, correctionId, input));
 }

@@ -4,10 +4,10 @@ import { marks, user, workdays } from "@/db/schema";
 import type { ReviewStatus } from "@/lib/day";
 import { totalsOf } from "@/lib/report";
 import { setAccountActive } from "@/server/accounts";
-import { decideCorrection, requestCorrection } from "@/server/corrections";
+import { requestCorrection } from "@/server/corrections";
 import { removeHoliday, saveArea, saveHoliday, saveIntern, setAssignments, type InternInput } from "@/server/organization";
 import { getFilters, getInternDays, getReport } from "@/server/reports";
-import { getOwnDay } from "@/server/review";
+import { decide, getOwnDay } from "@/server/review";
 import { eq } from "drizzle-orm";
 import { makeUser, resetDb } from "./helpers";
 
@@ -162,8 +162,8 @@ describe("cuentas", () => {
       proposed: [{ start: "08:00", end: "12:00" }], reason: "x", version: day.version,
     }, monday);
     const asked = (await getOwnDay(ana, "2027-01-05", monday))!.day!;
-    await decideCorrection(eva, asked.correction!.id, { accept: true }, monday);
-    expect((await anaRow()).totals.openMinutes).toBe(240);
+    await decide(eva, ana, [asked], { decision: "accept" }, monday);
+    expect((await anaRow()).totals).toMatchObject({ acceptedMinutes: 240, openMinutes: 0 });
   });
 
   test("un pasante desactivado sigue si tiene días; uno activo aparece aunque no tenga", async () => {

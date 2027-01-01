@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { acceptAllAction, decideAction, decideCorrectionAction } from "@/app/revision/actions";
+import { acceptAllAction, decideAction } from "@/app/revision/actions";
 import { DayFacts, LastReview, PendingCorrection } from "@/components/day-facts";
 import { FormError, SelectField, TextField } from "@/components/form";
 import { Button } from "@/components/ui/button";
@@ -17,18 +17,18 @@ import type { ActionResult } from "@/server/action";
 import type { ReviewDay } from "@/server/review";
 
 /** Lo que la persona está por confirmar. Solo una cosa a la vez. */
-type Draft = { kind: "accept-all" } | { kind: "observe" } | { kind: "reopen" | "reject"; id: string };
+type Draft = { kind: "accept-all" } | { kind: "observe" } | { kind: "reopen"; id: string };
 
 /** Lleva el foco a algo recién aparecido. Fuera del componente para que corra una sola vez. */
 const focusOnMount = (element: HTMLElement | null) => element?.focus();
 
 const keyOf = (day: ReviewDay) => `${day.id}:${day.version}`;
 const choices = (day: ReviewDay) =>
-  awaitsCorrection(day) ? [] : allowedDecisions(day.status, { hasMarks: day.marks.length > 0 });
+  allowedDecisions(day.status, { hasMarks: day.marks.length > 0, asks: awaitsCorrection(day) });
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : `${count} ${many}`);
 
 const DONE: Record<Decision, string> = {
-  accept: "Aceptado.", observe: "Observación enviada.", absent: "Guardado: no vino.",
+  accept: "Aceptado.", observe: "Corrección pedida.", absent: "Guardado: no vino.",
   justify: "Guardado: justificado.", reopen: "Día reabierto.",
 };
 
@@ -108,12 +108,6 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
       },
     );
 
-  const resolve = (correctionId: string, accept: boolean, comment?: string) =>
-    send(
-      () => decideCorrectionAction(correctionId, { accept, comment }),
-      () => ({ message: accept ? "Corrección aceptada." : "Corrección rechazada." }),
-    );
-
   const start = (day: ReviewDay, decision: Decision) => {
     if (decision === "observe") {
       setChosen(new Set([keyOf(day)]));
@@ -124,8 +118,9 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
 
   const observing = draft?.kind === "observe" && selected.length > 0;
   // Si otra persona ya resolvió ese día, su formulario se cierra y el error sube.
-  const commenting = days.find((day) => draft && "id" in draft && draft.id === day.id
-    && (draft.kind === "reject" ? awaitsCorrection(day) : isClosed(day.status)));
+  const commenting = days.find((day) => draft?.kind === "reopen" && draft.id === day.id && isClosed(day.status));
+  /** El pasante ya dijo cómo debió quedar: basta explicarle qué falta. */
+  const sentBack = selected.some(awaitsCorrection);
   /** El error va junto al formulario abierto; si no hay, arriba. */
   const inForm = observing || commenting !== undefined;
 
@@ -146,7 +141,7 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
         <div className="grid gap-3 rounded-lg bg-secondary px-5 py-4">
           <p ref={focusOnMount} tabIndex={-1} className="text-lg outline-none">{clear.length === 1 ? "Se aceptará 1 día." : `Se aceptarán ${clear.length} días.`}</p>
           {days.some((day) => !isClosed(day.status) && !isClear(day)) && (
-            <p className="text-muted-foreground">Los días distintos a su horario, sin registro, sin salida o con preguntas quedan para decidir aparte.</p>
+            <p className="text-muted-foreground">Los días distintos a su horario, llenados después, sin registro, sin salida o con preguntas quedan para decidir aparte.</p>
           )}
           <div className="flex flex-wrap gap-3">
             <Button className="h-11 px-5" disabled={pending} onClick={acceptClear}>
@@ -174,7 +169,6 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
           {days.map((day) => {
             const name = formatDay(day.date);
             const options = choices(day);
-            const correction = awaitsCorrection(day) ? day.correction : null;
             return (
               <li key={day.id} className="grid gap-4 py-5">
                 <div className="flex items-start gap-3">
@@ -202,7 +196,7 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
                     <DayFacts day={day} />
                     {day.halfDays && <p className="text-muted-foreground">Suma {describeHalves(day.halfDays)}.</p>}
                     <LastReview day={day} />
-                    <PendingCorrection day={day} title="Pide corregir este día" />
+                    <PendingCorrection day={day} title={day.segments.length ? "Pide corregir este día" : "Llenó este día después"} />
                     {options.includes("accept") && day.suggested && (isClear(day) ? (
                       <p className="flex flex-wrap items-center gap-x-3 text-muted-foreground">
                         Suma {describeHalves(day.suggested)}.
@@ -216,32 +210,17 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
                       <ShiftPicker name={name} day={day} value={shiftOf(day)!} disabled={pending}
                         onChange={(halves) => setShifts(new Map(shifts).set(keyOf(day), halves))} />
                     ))}
-                    {draft && day === commenting ? (
+                    {day === commenting ? (
                       <CommentForm
-                        label={draft.kind === "reopen" ? "¿Por qué lo reabres?" : "Comentario (opcional)"}
-                        submit={draft.kind === "reopen" ? "Reabrir día" : "Rechazar corrección"}
+                        label="¿Por qué lo reabres?" submit="Reabrir día"
                         pending={pending} error={error} onCancel={() => {
                           focusOn(document.getElementById(`dia-${day.id}`));
                           open(null);
                         }}
-                        onSubmit={(comment) =>
-                          draft.kind === "reopen" ? choose([day], "reopen", { comment })
-                            : correction && resolve(correction.id, false, comment)}
+                        onSubmit={(comment) => choose([day], "reopen", { comment })}
                       />
                     ) : (
                       <div className="flex flex-wrap gap-2 empty:hidden">
-                        {correction && (
-                          <>
-                            <Button className="h-11 px-4" disabled={pending} aria-label={`Aceptar corrección, ${name}`}
-                              onClick={() => resolve(correction.id, true)}>
-                              Aceptar corrección
-                            </Button>
-                            <Button variant="outline" className="h-11 px-4" disabled={pending} aria-label={`Rechazar, ${name}`}
-                              onClick={() => open({ kind: "reject", id: day.id })}>
-                              Rechazar
-                            </Button>
-                          </>
-                        )}
                         {/* Un día claro se cierra con "Aceptar todo" o eligiéndolo: sin botones repetidos. */}
                         {!isClear(day) && options.map((decision) => (
                           <Button key={decision} variant="outline" className="h-11 px-4" disabled={pending}
@@ -266,20 +245,23 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
             <form className="grid gap-4" onSubmit={(event) => {
               event.preventDefault();
               const data = new FormData(event.currentTarget);
-              const reason = String(data.get("reason"));
+              const reason = sentBack ? "other" : String(data.get("reason"));
               choose(selected, "observe", {
                 reason: reason ? (reason as Reason) : undefined, comment: String(data.get("comment")),
               });
             }}>
-              <SelectField label="Motivo" name="reason" defaultValue="" autoFocus>
-                <option value="">Elige uno</option>
-                {REASONS.map((reason) => <option key={reason} value={reason}>{REASON_LABELS[reason]}</option>)}
-              </SelectField>
-              <TextField label="Comentario (opcional)" name="comment" rows={2} maxLength={500} />
+              {!sentBack && (
+                <SelectField label="Motivo" name="reason" defaultValue="" autoFocus>
+                  <option value="">Elige uno</option>
+                  {REASONS.map((reason) => <option key={reason} value={reason}>{REASON_LABELS[reason]}</option>)}
+                </SelectField>
+              )}
+              <TextField label={sentBack ? "Qué debe corregir" : "Comentario (opcional)"} name="comment" rows={2}
+                maxLength={500} autoFocus={sentBack} />
               <FormError>{error}</FormError>
               <div className="flex flex-wrap gap-3">
                 <Button type="submit" className="h-11 px-5" disabled={pending}>
-                  {pending ? "Enviando…" : "Enviar observación"}
+                  {pending ? "Enviando…" : "Enviar al pasante"}
                 </Button>
                 <Button variant="outline" className="h-11 px-5" disabled={pending} onClick={() => {
                   focusOn(chosenText.current);
@@ -318,11 +300,13 @@ function ShiftPicker({ name, day, value, disabled, onChange }: {
   disabled: boolean;
   onChange: (halves: Halves) => void;
 }) {
+  // Lo que se acepta es lo que envió, si espera respuesta.
+  const complete = awaitsCorrection(day) ? day.correction!.proposed.at(-1)?.end !== null : day.complete;
   return (
     <fieldset disabled={disabled} className="grid gap-2">
       <legend className="sr-only">Cuánto suma el {name}</legend>
       <p className="text-muted-foreground">
-        {!day.complete ? "Falta la salida." : day.usual ? "Como su horario." : "Distinto a su horario."} Sugerencia: {describeHalves(day.suggested!)}.
+        {!complete ? "Falta la salida." : day.usual ? "Como su horario." : "Distinto a su horario."} Sugerencia: {describeHalves(day.suggested!)}.
       </p>
       <div className="flex flex-wrap gap-2">
         {HALVES.map((halves) => (

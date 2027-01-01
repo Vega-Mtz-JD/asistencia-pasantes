@@ -7,6 +7,7 @@ import { awaitsCorrection, isClosed, REVIEW_LABELS } from "@/lib/day";
 import { describeHalves } from "@/lib/shift";
 import { formatDay } from "@/lib/time";
 import { requireUser } from "@/server/guard";
+import { getCalendar } from "@/server/calendar";
 import { getOwnDay } from "@/server/review";
 import { DayActions } from "./day-actions";
 
@@ -20,6 +21,10 @@ export default async function DayPage({ params }: PageProps<"/asistencia/[fecha]
   const { day, isToday } = found;
   const name = formatDay(fecha);
   const closed = day !== null && isClosed(day.status);
+  const rejected = day?.correction?.status === "rejected" ? day.correction : null;
+  const empty = ((await getCalendar(user.id, fecha.slice(0, 7)))?.days ?? [])
+    .filter(({ date, state }) => state === "empty" && date !== fecha).map(({ date }) => date);
+  const next = empty.find((date) => date > fecha) ?? empty[0];
 
   return (
     <AppShell user={user} title={name[0].toUpperCase() + name.slice(1)}>
@@ -32,7 +37,7 @@ export default async function DayPage({ params }: PageProps<"/asistencia/[fecha]
             {!isToday && day.visible && <p className="font-medium">{REVIEW_LABELS[day.status]}{day.halfDays && `. Suma ${describeHalves(day.halfDays)}`}</p>}
             <DayFacts day={day} />
             <LastReview day={day} />
-            <PendingCorrection day={day} title="Pediste corregir este día" />
+            <PendingCorrection day={day} title="Enviaste este día a tu supervisor" />
           </div>
         ) : (
           <p className="text-lg">Sin registro</p>
@@ -48,6 +53,9 @@ export default async function DayPage({ params }: PageProps<"/asistencia/[fecha]
           version={day?.version ?? null}
           question={day?.status === "observed" ? { id: day.id, version: day.version } : null}
           current={day?.segments.map(({ start, end }) => ({ start, end })) ?? []}
+          previous={rejected?.proposed ?? null}
+          description={rejected?.description ?? day?.description ?? ""}
+          next={next ? { href: `/asistencia/${next}`, label: `Siguiente día sin llenar: ${formatDay(next)}` } : null}
           asked={day && !closed && awaitsCorrection(day) ? day.correction!.id : null}
           canCorrect={!isToday && !closed && !(day && awaitsCorrection(day))}
         />

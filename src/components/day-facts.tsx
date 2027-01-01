@@ -23,7 +23,7 @@ export function DayFacts({ day }: { day: ReviewDay }) {
         {day.holiday ? `Feriado: ${day.holiday}` : day.schedule.length
           ? `Horario: ${day.schedule.map(({ startTime, endTime }) => `${startTime} a ${endTime}`).join(", ")}`
           : "Fuera de su horario"}
-        {day.corrected && ". Corregido"}
+        {day.filledLater ? ". Llenado después" : day.corrected && ". Corregido"}
       </p>
       {known.map((mark) => (
         <p key={mark.at} className="text-sm text-muted-foreground tabular-nums">{mark.at}: {mark.detail}</p>
@@ -36,7 +36,9 @@ export function DayFacts({ day }: { day: ReviewDay }) {
 /** La última pregunta o decisión que dejó escrita un supervisor, y la respuesta. */
 export function LastReview({ day }: { day: ReviewDay }) {
   const review = day.lastReview;
-  const rejected = day.correction?.status === "rejected" ? day.correction : null;
+  // Antes una corrección se rechazaba sin decidir el día: esas no tienen otra explicación.
+  const rejected = day.correction?.status === "rejected" && day.correction.comment !== day.lastReview?.comment
+    ? day.correction : null;
   return (
     <>
       {review && (review.reason || review.comment) && (
@@ -62,15 +64,20 @@ export function LastReview({ day }: { day: ReviewDay }) {
   );
 }
 
-/** Una corrección sin resolver: cómo está el día y cómo quedaría. */
+/** Lo que envió el pasante y nadie resolvió: cómo está el día y cómo quedaría. */
 export function PendingCorrection({ day, title }: { day: ReviewDay; title: string }) {
   if (!day.correction || !awaitsCorrection(day)) return null;
   return (
     <div className="grid gap-1 rounded-lg bg-secondary px-4 py-3">
       <p className="font-medium">{title}</p>
-      <p className="tabular-nums">Antes: {day.segments.map(describeSegment).join(", ") || "sin registro"}</p>
-      <p className="tabular-nums">Después: {day.correction.proposed.map(describeSegment).join(", ") || "sin registro"}</p>
-      <p className="break-words whitespace-pre-line">{day.correction.reason}</p>
+      {day.segments.length > 0 && <p className="tabular-nums">Antes: {day.segments.map(describeSegment).join(", ")}</p>}
+      <p className="tabular-nums">
+        {day.segments.length > 0 ? "Después" : "Horas"}: {day.correction.proposed.map(describeSegment).join(", ") || "sin registro"}
+      </p>
+      {day.correction.description && (
+        <p className="break-words whitespace-pre-line">Qué hizo: {day.correction.description}</p>
+      )}
+      <p className="break-words whitespace-pre-line">Motivo: {day.correction.reason}</p>
     </div>
   );
 }

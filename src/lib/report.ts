@@ -42,7 +42,8 @@ export function dayFigures({ status, segments, schedule, halfDays }: ReportDay):
     .reduce((sum, { startTime, endTime }) => sum + minutesOf(endTime) - minutesOf(startTime), 0);
   const counts = countsHours(status) && segments.length > 0;
   if (!counts) {
-    const kind = status === "absent" || status === "justified" ? status
+    // Nadie falta un día en que no se lo esperaba.
+    const kind = status === "justified" || (status === "absent" && schedule) ? status
       : schedule ? "unrecorded" : "unexpected";
     return { kind, minutes: 0, expectedMinutes, lateMinutes: 0, missingExit: false, halves: 0 };
   }

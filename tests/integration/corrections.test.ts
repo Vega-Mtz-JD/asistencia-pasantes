@@ -1,9 +1,11 @@
 import { asc, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, test } from "vitest";
 import { db } from "@/db";
-import { auditLogs, corrections, marks, workdays } from "@/db/schema";
+import { auditLogs, corrections, interns, marks, reviews } from "@/db/schema";
 import { getMonth, getToday, mark } from "@/server/attendance";
-import { decideCorrection, requestCorrection, respond, withdrawCorrection } from "@/server/corrections";
+import { requestCorrection, respond, withdrawCorrection } from "@/server/corrections";
+import { getCalendar } from "@/server/calendar";
+import { getReport } from "@/server/reports";
 import { saveArea, saveHoliday, saveIntern, setAssignments } from "@/server/organization";
 import { acceptAll, decide, getOwnDay, getReview, listReviewable } from "@/server/review";
 import { verify } from "@/server/verifications";
@@ -35,15 +37,22 @@ async function setup() {
   const day = async (number: number) =>
     (await getReview(eva, ana, undefined, monday))!.days.find((d) => Number(d.date.slice(8)) === number)!;
   /** Como la pantalla: envía la versión del día que mostraba. */
-  const ask = async (number: number, proposed: { start: string; end: string | null }[], reason = "Olvidé marcar") => {
+  const ask = async (number: number, proposed: { start: string; end: string | null }[], reason = "Olvidé marcar", description = "Soporte") => {
     const date = `2027-01-${String(number).padStart(2, "0")}`;
     const version = (await getOwnDay(ana, date, monday))?.day?.version ?? null;
-    return requestCorrection(ana, date, { proposed, reason, version }, monday);
+    return requestCorrection(ana, date, { proposed, reason, description, version }, monday);
   };
   const observe = async (number: number) =>
     decide(eva, ana, [await day(number)], { decision: "observe", reason: "late" }, monday);
-  return { admin, ana, eva, areaId, send, day, ask, observe };
+  const accept = async (number: number, halfDays?: 1 | 2 | 3) =>
+    decide(eva, ana, [{ ...(await day(number)), halfDays }], { decision: "accept" }, monday);
+  const sendBack = async (number: number, comment = "Ese día no te vi") =>
+    decide(eva, ana, [await day(number)], { decision: "observe", reason: "other", comment }, monday);
+  return { admin, ana, eva, areaId, send, day, ask, observe, accept, sendBack };
 }
+/** Un día ya cerrado, que no sale en la lista por revisar. */
+const closed = async (ana: string, number: number) =>
+  (await getOwnDay(ana, `2027-01-${String(number).padStart(2, "0")}`, monday))!.day!;
 const full = [{ start: "08:00", end: "12:00" }];
 
 describe("responder", () => {
@@ -84,21 +93,26 @@ describe("pedir una corrección", () => {
     expect(await day(6)).toMatchObject({ status: "pending", version: 2, corrected: false });
   });
 
-  test("mientras espera no se cierra ese día", async () => {
+  test("mientras espera no entra en Aceptar todo ni se cierra como ausencia", async () => {
     const { ana, eva, ask, day } = await setup();
     await ask(4, [{ start: "08:00", end: "13:00" }]);
     expect(await acceptAll(eva, ana, [await day(4)], monday)).toEqual({ accepted: 0, changed: 0 });
-    await expect(decide(eva, ana, [await day(4)], { decision: "accept" }, monday))
-      .rejects.toThrow("Resuelve primero la corrección de ese día.");
+    for (const decision of ["absent", "justify"] as const)
+      await expect(decide(eva, ana, [await day(4)], { decision }, monday))
+        .rejects.toThrow("Esa opción no corresponde a todos los días elegidos.");
   });
 
-  test("sirve para un domingo sin fila", async () => {
-    const { eva, ask, day } = await setup();
-    await ask(10, full);
-    const sunday = await day(10);
-    expect(sunday).toMatchObject({ status: "pending", segments: [], schedule: [] });
-    await decideCorrection(eva, sunday.correction!.id, { accept: false, comment: "No hubo trabajo" }, monday);
-    expect(await day(10)).toBeUndefined();
+  test("llenar un día vacío pide qué hizo, y el motivo es opcional", async () => {
+    const { ask, day } = await setup();
+    await expect(ask(6, full, "", " ")).rejects.toThrow("Escribe qué hiciste.");
+    await expect(ask(6, full, "", "x".repeat(501))).rejects.toThrow("Usa como máximo 500 caracteres.");
+    await ask(6, full, "", " Inventario ");
+    expect(await day(6)).toMatchObject({
+      status: "pending", minutes: 0, filledLater: true, suggested: 1, description: null,
+      correction: { reason: "Llenado después", description: "Inventario" },
+    });
+    await ask(5, full);
+    expect((await day(5)).filledLater).toBe(false);
   });
 
   test("no responde sin querer una pregunta que el pasante no vio", async () => {
@@ -116,76 +130,141 @@ describe("pedir una corrección", () => {
     await expect(ask(12, full)).rejects.toThrow("Ese día todavía no llega.");
     await expect(ask(3, full)).rejects.toThrow("Ese día es anterior a tu pasantía.");
     await expect(requestCorrection(ana, "2027-02-30", { proposed: full, reason: "x", version: null }, monday)).rejects.toThrow("Recarga la página e intenta de nuevo.");
-    await expect(ask(6, full, " ")).rejects.toThrow("Escribe el motivo.");
-    await expect(ask(6, [])).rejects.toThrow("No cambiaste ninguna hora.");
+    await expect(ask(5, full, " ")).rejects.toThrow("Escribe el motivo.");
+    await expect(ask(6, [])).rejects.toThrow("Escribe las horas de ese día.");
+    await expect(ask(5, [{ start: "08:00", end: null }], "x", "")).rejects.toThrow("No cambiaste nada.");
     await expect(ask(6, "x" as never)).rejects.toThrow("Recarga la página e intenta de nuevo.");
     const both = await Promise.allSettled([ask(6, full), ask(6, full)]);
     expect(both.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
     await expect(ask(6, full)).rejects.toThrow("Ya pediste una corrección para este día.");
     await decide(eva, ana, [await day(4)], { decision: "accept" }, monday);
-    await expect(ask(4, [])).rejects.toThrow("Este día ya está cerrado. Si hay un error, habla con tu supervisor.");
+    await expect(ask(4, full)).rejects.toThrow("Este día ya está cerrado. Si hay un error, habla con tu supervisor.");
   });
 });
 
-describe("resolver una corrección", () => {
-  test("aceptar conserva la marca que no cambia, anula las demás y agrega las nuevas", async () => {
-    const { ana, eva, ask, day } = await setup();
+describe("resolver lo que envió, en un paso", () => {
+  test("aceptar conserva la marca que no cambia, anula las demás, agrega las nuevas y cierra", async () => {
+    const { ana, ask, accept, day } = await setup();
     const before = await db.select().from(marks).orderBy(asc(marks.markedAt));
     await ask(4, [{ start: "08:00", end: "11:00" }, { start: "14:00", end: "16:00" }]);
-    await decideCorrection(eva, (await day(4)).correction!.id, { accept: true }, monday);
-    const four = await day(4);
+    await accept(4);
+    const four = await closed(ana, 4);
     expect(four.segments.map(({ start, end }) => [start, end])).toEqual([["08:00", "11:00"], ["14:00", "16:00"]]);
-    expect(four).toMatchObject({ corrected: true, version: 3, complete: true, minutes: 300 });
+    expect(four).toMatchObject({
+      status: "accepted", corrected: true, filledLater: false, version: 3, complete: true, minutes: 300, halfDays: 1, description: "Soporte",
+    });
     expect(four.marks[0]).toMatchObject({ at: on(4, "08:00:20"), verifiedBy: ["Luis"] });
     const after = await db.select().from(marks).orderBy(asc(marks.markedAt));
     expect(after).toHaveLength(before.length + 3);
     expect(after.filter((m) => m.voidedBy).map((m) => m.id)).toEqual([before[1].id]);
     for (const added of after.filter((m) => m.correctionId))
       expect(added).toMatchObject({ location: null, distanceMeters: null, officeNetwork: null, deviceId: null, voidedBy: null });
-    expect((await getMonth(ana, "2027-01", monday))?.days.find((d) => d.date === "2027-01-04")?.minutes).toBe(300);
-    expect(await acceptAll(eva, ana, [four], monday)).toEqual({ accepted: 1, changed: 0 });
+    expect(await day(4)).toBeUndefined();
   });
 
-  test("quitar todas deja el día sin registro", async () => {
+  test("un día llenado suma recién al aceptarlo, con la jornada sugerida o la elegida", async () => {
+    const { ana, ask, accept, day } = await setup();
+    const long = [{ start: "08:00", end: "16:00" }];
+    await ask(6, long);
+    await ask(7, long);
+    expect(await day(6)).toMatchObject({ minutes: 0, suggested: 2, halfDays: null });
+    await accept(6);
+    await accept(7, 1);
+    expect(await closed(ana, 6)).toMatchObject({ status: "accepted", halfDays: 2, minutes: 480, filledLater: true });
+    expect(await closed(ana, 7)).toMatchObject({ status: "accepted", halfDays: 1 });
+    expect(await db.select({ decision: reviews.decision }).from(reviews)).toEqual([{ decision: "accept" }, { decision: "accept" }]);
+  });
+
+  test("acepta varios a la vez; si uno cambió, ninguno", async () => {
     const { ana, eva, ask, day } = await setup();
-    await ask(5, []);
-    await decideCorrection(eva, (await day(5)).correction!.id, { accept: true }, monday);
-    expect(await day(5)).toMatchObject({ segments: [], marks: [], corrected: true });
-    expect((await getToday(ana, on(5, "18:00:00")))?.marks).toEqual([]);
-    expect((await getMonth(ana, "2027-01", monday))?.days.find((d) => d.date === "2027-01-05")?.status).toBe("no-record");
+    for (const number of [6, 7, 8]) await ask(number, full);
+    const seen = [await day(6), await day(7)];
+    await withdrawCorrection(ana, seen[1].correction!.id, monday);
+    await expect(decide(eva, ana, seen, { decision: "accept" }, monday)).rejects.toThrow("Un día cambió mientras lo revisabas.");
+    expect((await day(6)).correction?.status).toBe("pending");
+    await decide(eva, ana, [await day(6), await day(8)], { decision: "accept" }, monday);
+    expect(await day(6)).toBeUndefined();
+    expect(await day(8)).toBeUndefined();
   });
 
-  test("rechazar no toca las marcas y deja volver a pedir", async () => {
-    const { eva, ask, day } = await setup();
+  test("aceptar que no vino cierra el día sin asistencia", async () => {
+    const { ana, ask, accept } = await setup();
+    await ask(5, []);
+    await accept(5);
+    expect(await closed(ana, 5)).toMatchObject({ status: "absent", segments: [], marks: [], corrected: true, halfDays: null });
+    expect((await getToday(ana, on(5, "18:00:00")))?.marks).toEqual([]);
+  });
+
+  test("pedir que corrija exige decir qué, no toca las marcas y puede repetirse", async () => {
+    const { ana, eva, ask, day, sendBack, accept } = await setup();
     const before = await db.select().from(marks);
     await ask(5, full);
-    const { id } = (await day(5)).correction!;
-    await decideCorrection(eva, id, { accept: false, comment: "Ese día no te vi" }, monday);
+    await expect(decide(eva, ana, [await day(5)], { decision: "observe", reason: "late" }, monday))
+      .rejects.toThrow("Escribe qué debe corregir.");
+    expect(await day(5)).toMatchObject({ status: "pending", correction: { status: "pending" } });
+    await sendBack(5);
     expect(await db.select().from(marks)).toEqual(before);
-    expect(await day(5)).toMatchObject({ corrected: false, correction: { status: "rejected", comment: "Ese día no te vi" } });
+    expect(await day(5)).toMatchObject({
+      status: "observed", corrected: false, lastReview: { comment: "Ese día no te vi" },
+      correction: { status: "rejected", comment: "Ese día no te vi" },
+    });
     await ask(5, full, "Pregunta a Luis");
+    expect(await day(5)).toMatchObject({ status: "answered", correction: { status: "pending" } });
+    await sendBack(5, "¿A qué hora saliste?");
+    await ask(5, [{ start: "08:00", end: "11:30" }]);
+    await accept(5);
+    expect(await closed(ana, 5)).toMatchObject({ status: "accepted", corrected: true });
     const logs = (await db.select().from(auditLogs)).map((log) => log.action).filter((a) => a.startsWith("correction"));
-    expect(logs.sort()).toEqual(["correction.reject", "correction.request", "correction.request"]);
+    expect(logs.sort()).toEqual([
+      "correction.accept", "correction.reject", "correction.reject", "correction.request", "correction.request", "correction.request",
+    ]);
   });
 
   test("solo un supervisor asignado, y una sola vez", async () => {
     const { admin, ana, eva, areaId, ask, day } = await setup();
     const raul = (await makeUser("supervisor")).id;
     await ask(5, full);
-    const { id } = (await day(5)).correction!;
+    const five = await day(5);
     for (const other of [raul, ana, admin])
-      await expect(decideCorrection(other, id, { accept: true }, monday)).rejects.toThrow("Este pasante ya no está asignado a ti.");
-    await expect(decideCorrection(eva, "nada", { accept: true }, monday)).rejects.toThrow("Esta corrección ya se resolvió.");
+      await expect(decide(other, ana, [five], { decision: "accept" }, monday)).rejects.toThrow("Este pasante ya no está asignado a ti.");
     await setAssignments(admin, raul, { internIds: [], areaIds: [areaId] });
     const both = await Promise.allSettled([
-      decideCorrection(eva, id, { accept: true }, monday), decideCorrection(raul, id, { accept: false }, monday),
+      decide(eva, ana, [five], { decision: "accept" }, monday),
+      decide(raul, ana, [five], { decision: "observe", reason: "other", comment: "No" }, monday),
     ]);
-    const failed = both.filter((r) => r.status === "rejected");
-    expect(failed).toHaveLength(1);
-    expect(failed[0].reason.message).toBe("Esta corrección ya se resolvió.");
-    const [saved] = await db.select().from(corrections).where(eq(corrections.id, id));
+    expect(both.filter((r) => r.status === "rejected")).toHaveLength(1);
+    const [saved] = await db.select().from(corrections).where(eq(corrections.id, five.correction!.id));
     expect(saved).toMatchObject({ decidedAt: monday, status: both[0].status === "fulfilled" ? "accepted" : "rejected" });
-    expect(await db.$count(workdays, eq(workdays.date, "2027-01-05"))).toBe(1);
+    expect(await db.$count(reviews)).toBe(1);
+  });
+});
+
+describe("días anteriores a la cuenta", () => {
+  async function late() {
+    const all = await setup();
+    await db.update(interns).set({ startDate: "2026-12-28" }).where(eq(interns.userId, all.ana));
+    const ask = (date: string) => requestCorrection(all.ana, date, { proposed: full, reason: "", description: "Redes", version: null }, monday);
+    const pending = async () => (await getReview(all.eva, all.ana, undefined, monday))!.days;
+    return { ...all, ask, pending };
+  }
+
+  test("retirarlo lo saca de la revisión", async () => {
+    const { ana, ask, pending } = await late();
+    await ask("2026-12-29");
+    const [first] = await pending();
+    expect(first).toMatchObject({ date: "2026-12-29", filledLater: true });
+    await withdrawCorrection(ana, first.correction!.id, monday);
+    expect((await pending())[0].date).toBe("2027-01-04");
+  });
+
+  test("aceptarlo guarda el horario, para que no cuente como horas de más", async () => {
+    const { ana, eva, ask, pending } = await late();
+    await ask("2026-12-29");
+    await decide(eva, ana, [(await pending())[0]], { decision: "accept" }, monday);
+    const [row] = await getReport(eva, { from: "2026-12-01", to: "2026-12-31" }, monday);
+    expect(row.totals).toMatchObject({ attended: 1, halfDays: 1, unrecorded: 0, differenceMinutes: 0 });
+    expect((await getCalendar(ana, "2026-12", monday))!.days.filter((d) => d.state).map((d) => [d.date.slice(8), d.state]))
+      .toEqual([["28", "empty"], ["29", "accepted"], ["30", "empty"], ["31", "empty"]]);
   });
 });
 
@@ -196,15 +275,16 @@ describe("lo que ve el pasante", () => {
     expect(own).toMatchObject({ isToday: true, day: { schedule: [{ startTime: "08:00", endTime: "12:00" }] } });
   });
 
-  test("un domingo rechazado sigue a la vista con su explicación", async () => {
-    const { ana, eva, ask, day } = await setup();
+  test("un domingo que no se pudo confirmar se cierra sin contar como falta", async () => {
+    const { ana, eva, ask, day, sendBack } = await setup();
     await ask(10, full);
-    await decideCorrection(eva, (await day(10)).correction!.id, { accept: false, comment: "Ese día no te vi" }, monday);
-    expect((await getOwnDay(ana, "2027-01-10", monday))?.day).toMatchObject({
-      visible: false, correction: { status: "rejected", comment: "Ese día no te vi" },
-    });
-    expect((await getMonth(ana, "2027-01", monday))?.days.find((d) => d.date === "2027-01-10"))
-      .toMatchObject({ status: "no-record", correction: "rejected" });
+    expect(await day(10)).toMatchObject({ status: "pending", segments: [], schedule: [] });
+    await sendBack(10);
+    expect((await getOwnDay(ana, "2027-01-10", monday))?.day).toMatchObject({ status: "observed", visible: true });
+    await respond(ana, await day(10), "Me equivoqué de día", monday);
+    await decide(eva, ana, [await day(10)], { decision: "absent" }, monday);
+    const [row] = await getReport(eva, { from: "2027-01-10", to: "2027-01-10" }, monday);
+    expect(row.totals).toMatchObject({ absent: 0, attended: 0 });
   });
 
   test("una corrección fuera de las fechas de la pasantía también aparece en su historial", async () => {
@@ -231,7 +311,7 @@ describe("retirar una corrección", () => {
   const GONE = "Esta corrección ya se resolvió.";
 
   test("queda guardada como retirada y deja pedir otra", async () => {
-    const { ana, eva, ask, day } = await setup();
+    const { ana, ask, day } = await setup();
     await ask(5, full);
     const { correction, version } = await day(5);
     await withdrawCorrection(ana, correction!.id, monday);
@@ -239,7 +319,6 @@ describe("retirar una corrección", () => {
       status: "pending", version: version + 1, corrected: false, correction: { status: "withdrawn" },
     });
     await expect(withdrawCorrection(ana, correction!.id, monday)).rejects.toThrow(GONE);
-    await expect(decideCorrection(eva, correction!.id, { accept: true }, monday)).rejects.toThrow(GONE);
     await ask(5, [{ start: "08:00", end: "11:00" }]);
     expect(await db.$count(corrections)).toBe(2);
     const logs = (await db.select().from(auditLogs)).filter((log) => log.action === "correction.withdraw");
@@ -247,24 +326,24 @@ describe("retirar una corrección", () => {
   });
 
   test("no retira la de otra persona ni una ya resuelta", async () => {
-    const { ana, eva, ask, day } = await setup();
+    const { ana, accept, ask, day } = await setup();
     await ask(5, full);
     const { id } = (await day(5)).correction!;
     await expect(withdrawCorrection("otro", id, monday)).rejects.toThrow(GONE);
-    await decideCorrection(eva, id, { accept: true }, monday);
+    await accept(5);
     await expect(withdrawCorrection(ana, id, monday)).rejects.toThrow(GONE);
-    expect((await day(5)).correction).toMatchObject({ status: "accepted" });
+    expect((await closed(ana, 5)).correction).toMatchObject({ status: "accepted" });
   });
 
   test("retirar y aceptar a la vez deja un solo resultado", async () => {
     const { ana, eva, ask, day } = await setup();
     await ask(5, full);
-    const { id } = (await day(5)).correction!;
+    const seen = await day(5);
     const both = await Promise.allSettled([
-      withdrawCorrection(ana, id, monday), decideCorrection(eva, id, { accept: true }, monday),
+      withdrawCorrection(ana, seen.correction!.id, monday), decide(eva, ana, [seen], { decision: "accept" }, monday),
     ]);
     expect(both.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
-    const five = await day(5);
+    const five = await closed(ana, 5);
     expect(five.corrected).toBe(both[1].status === "fulfilled");
     expect(five.complete).toBe(five.corrected);
   });

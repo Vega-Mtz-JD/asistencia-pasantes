@@ -164,7 +164,7 @@ export function MarkPanel({ initial }: { initial: HomeState }) {
             <li key={date}>
               <Link href={`/asistencia/${date}`}
                 className="block rounded-2xl bg-[#101a4a]/90 px-5 py-4 underline decoration-[#ffd68a] underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-[#ffd68a]">
-                Tu supervisor tiene una pregunta sobre el {formatDay(date)}
+                Tu supervisor te pide corregir el {formatDay(date)}
               </Link>
             </li>
           ))}

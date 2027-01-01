@@ -66,7 +66,9 @@ describe("cuentas del informe", () => {
     const holiday = day("2027-01-06", "observed", [], { schedule: null, holiday: "Feriado" });
     expect(dayFigures(sunday).kind).toBe("unexpected");
     expect(totalsOf([sunday, holiday])).toEqual({ ...totalsOf([]), openDays: 2 });
-    expect(dayFigures({ ...sunday, status: "absent" }).kind).toBe("absent");
+    // Nadie falta un día en que no se lo esperaba.
+    expect(dayFigures({ ...sunday, status: "absent" }).kind).toBe("unexpected");
+    expect(dayFigures({ ...sunday, status: "justified" }).kind).toBe("justified");
   });
 
   test("un día cerrado como no vino no suma, aunque tenga marcas", () => {

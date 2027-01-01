@@ -87,5 +87,5 @@ export async function onlySeededDays(internId: string) {
 /** Pide una corrección como lo hace la pantalla, con la versión del día que mostraba. */
 export async function askCorrection(internId: string, date: string, proposed: Proposed, reason: string) {
   const version = (await getOwnDay(internId, date))?.day?.version ?? null;
-  await requestCorrection(internId, date, { proposed, reason, version });
+  await requestCorrection(internId, date, { proposed, reason, description: "Soporte", version });
 }
