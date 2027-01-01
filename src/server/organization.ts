@@ -5,6 +5,7 @@ import { areas, assignments, holidays, interns, schedules, user } from "@/db/sch
 import { sortSchedule, validateSchedule, type ScheduleBlock } from "@/lib/schedule";
 import { logAudit } from "./audit";
 import { UserError, violates } from "./errors";
+import { syncWorkdays } from "./workdays";
 
 /** Valida o lanza el primer mensaje como UserError. */
 function check<T>(schema: z.ZodType<T>, input: unknown): T {
@@ -81,7 +82,14 @@ const internInput = z
   });
 
 export async function getIntern(userId: string, from: Db | Tx = db): Promise<InternInput | null> {
-  const [row] = await from.select().from(interns).where(eq(interns.userId, userId));
+  const [row] = await from
+    .select({
+      userId: interns.userId, areaId: interns.areaId, career: interns.career,
+      startDate: interns.startDate, endDate: interns.endDate,
+      toleranceMinutes: interns.toleranceMinutes,
+    })
+    .from(interns)
+    .where(eq(interns.userId, userId));
   if (!row) return null;
   const blocks = await from
     .select({
@@ -101,7 +109,11 @@ export async function getIntern(userId: string, from: Db | Tx = db): Promise<Int
   };
 }
 
-export async function saveIntern(actorId: string, input: InternInput): Promise<void> {
+export async function saveIntern(
+  actorId: string,
+  input: InternInput,
+  now = new Date(),
+): Promise<void> {
   const { userId } = input;
   const data = check(internInput, input);
   const schedule = input.schedule.map(({ weekday, startTime, endTime }) => ({
@@ -114,8 +126,10 @@ export async function saveIntern(actorId: string, input: InternInput): Promise<v
     await db.transaction(async (tx) => {
       // El bloqueo pone en fila dos guardados a la vez.
       const [owner] = await tx
-        .select({ role: user.role }).from(user).where(eq(user.id, userId)).for("update");
+        .select({ role: user.role }).from(user).where(eq(user.id, userId)).for("no key update");
       if (owner?.role !== "intern") throw new UserError("Esa cuenta no es de un pasante.");
+      // Los días que ya pasaron se quedan con el horario anterior.
+      await syncWorkdays(tx, userId, now);
       const before = await getIntern(userId, tx);
 
       const row = { ...data, endDate: data.endDate ?? null };
@@ -205,7 +219,7 @@ export async function setAssignments(
   try {
     await db.transaction(async (tx) => {
       const [assignee] = await tx
-        .select({ role: user.role }).from(user).where(eq(user.id, assigneeId)).for("update");
+        .select({ role: user.role }).from(user).where(eq(user.id, assigneeId)).for("no key update");
       if (assignee?.role !== "supervisor" && assignee?.role !== "viewer")
         throw new UserError("Solo se asignan pasantes a supervisores y observadores.");
 

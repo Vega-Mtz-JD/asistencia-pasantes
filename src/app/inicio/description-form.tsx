@@ -3,10 +3,11 @@
 import { useFormAction } from "@/hooks/use-form-action";
 import { setDescriptionAction } from "./actions";
 
-export function DescriptionForm({ description }: { description: string | null }) {
+export function DescriptionForm({ date, description }: { date: string; description: string | null }) {
   const { result, error, pending, form } = useFormAction(setDescriptionAction);
   return (
     <form {...form} className="grid gap-3">
+      <input type="hidden" name="date" value={date} />
       <label className="grid gap-1.5">
         ¿Qué hiciste hoy? (opcional)
         <textarea name="description" rows={3} maxLength={500} defaultValue={description ?? ""}

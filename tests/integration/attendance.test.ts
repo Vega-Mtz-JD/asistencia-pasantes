@@ -156,16 +156,17 @@ describe("ubicación", () => {
 describe("descripción", () => {
   test("se guarda, se corrige y se borra", async () => {
     const ana = await makeIntern();
-    const now = at("12:00:00");
-    await expect(setDescription(ana, "Hice algo", now)).rejects.toThrow("Marca tu llegada antes de escribir.");
+    const [now, today] = [at("12:00:00"), "2027-01-05"];
+    await expect(setDescription(ana, "Hice algo", today, now)).rejects.toThrow("Marca tu llegada antes de escribir.");
     await send(ana, "in", at("08:00:00"));
-    await setDescription(ana, "  Ordené el archivo  ", now);
+    await setDescription(ana, "  Ordené el archivo  ", today, now);
     expect((await getToday(ana, now))?.description).toBe("Ordené el archivo");
-    await expect(setDescription(ana, "x".repeat(501), now)).rejects.toThrow("Usa como máximo 500 caracteres.");
+    await expect(setDescription(ana, "x".repeat(501), today, now)).rejects.toThrow("Usa como máximo 500 caracteres.");
     // El formulario envía cada salto de línea como dos caracteres; la persona ve uno.
-    await setDescription(ana, `${"x".repeat(498)}\r\ny`, now);
+    await setDescription(ana, `${"x".repeat(498)}\r\ny`, today, now);
     expect((await getToday(ana, now))?.description).toBe(`${"x".repeat(498)}\ny`);
-    await setDescription(ana, " ", now);
+    await expect(setDescription(ana, "Tarde", today, at("00:01:00", "2027-01-06"))).rejects.toThrow("Ya es otro día. Recarga la página.");
+    await setDescription(ana, " ", today, now);
     expect((await getToday(ana, now))?.description).toBeNull();
   });
 });

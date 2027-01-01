@@ -6,9 +6,11 @@ import { and, asc, eq, ilike, ne, or } from "drizzle-orm";
 import { db, type Tx } from "@/db";
 import { account, assignments, interns, session, user } from "@/db/schema";
 import { ROLES, type Role } from "@/lib/roles";
+import { addDays, laPazDate } from "@/lib/time";
 import { logAudit } from "./audit";
 import { auth } from "./auth";
 import { UserError, violates } from "./errors";
+import { syncWorkdays } from "./workdays";
 import type { SessionUser } from "./guard";
 
 export type AccountRow = Omit<SessionUser, "mustChangePassword">;
@@ -141,7 +143,7 @@ export async function updateAccount(
         .select({ name: user.name, email: user.email, role: user.role })
         .from(user)
         .where(eq(user.id, userId))
-        .for("update");
+        .for("no key update");
       if (!before) throw new UserError(NOT_FOUND);
       if (before.role !== after.role) {
         if (actorId === userId) throw new UserError("No puedes cambiar tu propio rol.");
@@ -168,10 +170,14 @@ export async function setAccountActive(
   actorId: string,
   userId: string,
   active: boolean,
+  now = new Date(),
 ): Promise<void> {
   if (!active && actorId === userId) throw new UserError("No puedes desactivar tu propia cuenta.");
   await db.transaction(async (tx) => {
     if (!active) await keepAnAdmin(tx, userId);
+    // Primero la cuenta y después sus días: el mismo orden que al guardar la pasantía.
+    await tx.select({ id: user.id }).from(user).where(eq(user.id, userId)).for("no key update");
+    if (!active) await syncWorkdays(tx, userId, now);
     const [changed] = await tx
       .update(user)
       .set({ active })
@@ -181,6 +187,12 @@ export async function setAccountActive(
       if (!(await tx.$count(user, eq(user.id, userId)))) throw new UserError(NOT_FOUND);
       return;
     }
+    // No se lo esperaba mientras la cuenta estuvo inactiva.
+    if (active)
+      await tx
+        .update(interns)
+        .set({ syncedThrough: addDays(laPazDate(now), -1) })
+        .where(eq(interns.userId, userId));
     if (!active) await tx.delete(session).where(eq(session.userId, userId));
     await logAudit(tx, {
       actorId, action: active ? "account.activate" : "account.deactivate",

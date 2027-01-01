@@ -29,11 +29,15 @@ describe("tramos", () => {
 });
 
 describe("mes", () => {
-  const schedule = [1, 2, 3, 4, 5].map((weekday) => ({ weekday, startTime: "08:00", endTime: "12:00" }));
+  /** Laborables de un mes, como los guarda el servidor. */
+  const weekdays = (month: string) =>
+    new Set(Array.from({ length: 31 }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`)
+      .filter((date) => ![0, 6].includes(new Date(date).getUTCDay())));
   const full = (date: string) => [mark("in", date, "08:00:00"), mark("out", date, "12:00:00")];
   const build = (patch: Partial<Parameters<typeof monthDays>[0]> = {}) =>
     monthDays({
-      month: "2027-01", today: "2027-01-13", from: "2027-01-01", to: null, schedule,
+      month: "2027-01", today: "2027-01-13", from: "2027-01-01", to: null, reviews: new Map(),
+      expected: weekdays(patch.month ?? "2027-01"),
       holidays: new Map([["2027-01-01", "Año Nuevo"]]), marks: new Map(), ...patch,
     });
   const dates = (days: ReturnType<typeof build>) => days.map((day) => Number(day.date.slice(8)));
@@ -42,7 +46,7 @@ describe("mes", () => {
     const days = build();
     // 2027-01-13 es miércoles; sin marcas, hoy no aparece.
     expect(dates(days)).toEqual([12, 11, 8, 7, 6, 5, 4, 1]);
-    expect(days[0]).toEqual({ date: "2027-01-12", status: "no-record", segments: [], minutes: 0, holiday: null });
+    expect(days[0]).toEqual({ date: "2027-01-12", status: "no-record", segments: [], minutes: 0, holiday: null, review: "pending" });
     expect(days.at(-1)).toMatchObject({ status: "holiday", holiday: "Año Nuevo" });
   });
 

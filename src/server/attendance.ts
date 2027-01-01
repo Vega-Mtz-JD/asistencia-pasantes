@@ -9,6 +9,7 @@ import { UserError, violates } from "./errors";
 import { getOffice } from "./office";
 import { getIntern } from "./organization";
 import { isOfficeNetwork } from "./request-info";
+import { ensureWorkdays } from "./workdays";
 
 export type MarkView = Mark & {
   location: LocationResult | null;
@@ -69,7 +70,7 @@ export async function mark(
     return await db.transaction(async (tx) => {
       // El bloqueo pone en fila las marcas del mismo pasante.
       const [intern] = await tx
-        .select({ id: interns.userId }).from(interns).where(eq(interns.userId, internId)).for("update");
+        .select({ id: interns.userId }).from(interns).where(eq(interns.userId, internId)).for("no key update");
       if (!intern)
         throw new UserError("Faltan datos en tu cuenta. Pide al administrador que los complete.");
 
@@ -131,14 +132,21 @@ export async function getToday(
 }
 
 /** Guarda qué hizo hoy el pasante. Un texto vacío lo borra. */
-export async function setDescription(internId: string, text: string, now = new Date()): Promise<void> {
+export async function setDescription(
+  internId: string,
+  text: string,
+  /** El día que la persona tiene en pantalla. */
+  date: string,
+  now = new Date(),
+): Promise<void> {
+  if (date !== laPazDate(now)) throw new UserError("Ya es otro día. Recarga la página.");
   // Los formularios envían \r\n: la persona ve y cuenta un solo carácter.
   const description = text.replace(/\r\n/g, "\n").trim() || null;
   if (description && description.length > 500) throw new UserError("Usa como máximo 500 caracteres.");
   const [day] = await db
     .update(workdays)
     .set({ description })
-    .where(and(eq(workdays.internId, internId), eq(workdays.date, laPazDate(now))))
+    .where(and(eq(workdays.internId, internId), eq(workdays.date, date)))
     .returning({ id: workdays.id });
   if (!day) throw new UserError("Marca tu llegada antes de escribir.");
 }
@@ -151,6 +159,7 @@ export async function getMonth(
 ): Promise<{ days: (Day & { description: string | null })[]; minutes: number } | null> {
   const intern = await getIntern(internId);
   if (!intern) return null;
+  await ensureWorkdays(internId, now);
   const [owner] = await db
     .select({ createdAt: user.createdAt }).from(user).where(eq(user.id, internId));
   // Nadie debe ver vacíos de antes de que el sistema lo conociera.
@@ -160,25 +169,32 @@ export async function getMonth(
   const [year, number] = month.split("-").map(Number);
   const first = `${month}-01`;
   const last = new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10);
-  const rows = await db
+  const inMonth = and(
+    eq(workdays.internId, internId), gte(workdays.date, first), lte(workdays.date, last),
+  );
+  const saved = await db
     .select({
-      date: workdays.date, description: workdays.description, kind: marks.kind, at: marks.markedAt,
+      date: workdays.date, description: workdays.description, status: workdays.status,
+      schedule: workdays.schedule,
     })
+    .from(workdays)
+    .where(inMonth);
+  const notes = new Map(saved.map((day) => [day.date, day.description]));
+  const rows = await db
+    .select({ date: workdays.date, kind: marks.kind, at: marks.markedAt })
     .from(marks)
     .innerJoin(workdays, eq(workdays.id, marks.workdayId))
-    .where(and(eq(workdays.internId, internId), gte(workdays.date, first), lte(workdays.date, last)))
+    .where(inMonth)
     .orderBy(asc(marks.markedAt));
   const byDate = new Map<string, Mark[]>();
-  const notes = new Map<string, string | null>();
-  for (const { date, description, ...row } of rows) {
-    byDate.set(date, [...(byDate.get(date) ?? []), row]);
-    notes.set(date, description);
-  }
+  for (const { date, ...row } of rows) byDate.set(date, [...(byDate.get(date) ?? []), row]);
 
   const free = await db
     .select().from(holidays).where(and(gte(holidays.date, first), lte(holidays.date, last)));
   const days = monthDays({
-    month, today: laPazDate(now), from, to: intern.endDate ?? null, schedule: intern.schedule,
+    month, today: laPazDate(now), from, to: intern.endDate ?? null,
+    expected: new Set(saved.filter((day) => day.schedule).map((day) => day.date)),
+    reviews: new Map(saved.map((day) => [day.date, day.status])),
     holidays: new Map(free.map(({ date, name }) => [date, name])), marks: byDate,
   }).map((day) => ({ ...day, description: notes.get(day.date) ?? null }));
   return { days, minutes: days.reduce((sum, day) => sum + day.minutes, 0) };

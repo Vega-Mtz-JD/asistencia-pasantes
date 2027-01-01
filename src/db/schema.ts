@@ -3,6 +3,7 @@ import {
   bigint, boolean, check, date, doublePrecision, index, integer, jsonb, pgEnum, pgTable, smallint, text, time,
   timestamp, uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { REVIEW_STATUSES, type DaySchedule } from "@/lib/day";
 import { LOCATION_RESULTS } from "@/lib/location";
 import { ROLES } from "@/lib/roles";
 import { MARK_KINDS } from "@/lib/workday";
@@ -87,6 +88,8 @@ export const interns = pgTable("interns", {
   startDate: date("start_date").notNull(),
   endDate: date("end_date"),
   toleranceMinutes: integer("tolerance_minutes").notNull().default(15),
+  /** Hasta qué fecha ya se guardaron sus días esperados. */
+  syncedThrough: date("synced_through"),
 }, (t) => [
   check("intern_dates", sql`${t.endDate} is null or ${t.endDate} >= ${t.startDate}`),
   check("intern_tolerance", sql`${t.toleranceMinutes} between 0 and 120`),
@@ -135,12 +138,19 @@ export const assignments = pgTable("assignments", {
 
 // ---- Asistencia ----
 
-/** Un día con marcas. La fecha es la de La Paz. */
+export const reviewStatusEnum = pgEnum("review_status", REVIEW_STATUSES);
+
+/** Un día con marcas o en que se esperaba al pasante. La fecha es la de La Paz. */
 export const workdays = pgTable("workdays", {
   id: id(),
   internId: text("intern_id").notNull().references(() => interns.userId),
   date: date("date").notNull(),
   description: text("description"),
+  status: reviewStatusEnum("status").notNull().default("pending"),
+  /** Sube con cada cambio, para no decidir sobre algo que ya no es lo que se vio. */
+  version: integer("version").notNull().default(1),
+  /** Horario que regía ese día, o nulo si no se lo esperaba. */
+  schedule: jsonb("schedule").$type<DaySchedule>(),
 }, (t) => [uniqueIndex("workday_intern_date").on(t.internId, t.date)]);
 
 export const markKindEnum = pgEnum("mark_kind", MARK_KINDS);

@@ -31,3 +31,13 @@ export function laPazDate(date: Date): string {
 export function laPazTime(date: Date): string {
   return clock.format(date).slice(0, 5);
 }
+
+/** Suma días a una fecha AAAA-MM-DD. En UTC, porque una fecha sola no tiene zona horaria. */
+export function addDays(date: string, days: number): string {
+  const day = new Date(date);
+  day.setUTCDate(day.getUTCDate() + days);
+  return day.toISOString().slice(0, 10);
+}
+
+/** Día de la semana de una fecha AAAA-MM-DD: 1 es lunes y 7 es domingo. */
+export const weekdayOf = (date: string): number => new Date(date).getUTCDay() || 7;

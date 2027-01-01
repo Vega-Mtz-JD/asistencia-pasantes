@@ -1,0 +1,63 @@
+import { asc, eq, sql } from "drizzle-orm";
+import { db, type Tx } from "@/db";
+import { interns, schedules, user, workdays } from "@/db/schema";
+import type { DaySchedule } from "@/lib/day";
+import { addDays, laPazDate, weekdayOf } from "@/lib/time";
+
+/**
+ * Guarda los días en que se esperaba al pasante, hasta ayer, con el horario que regía.
+ * Así un horario nuevo no cambia el pasado. Feriados y fechas de la pasantía no se miran
+ * aquí sino al mostrar, porque pueden corregirse después.
+ */
+export async function syncWorkdays(tx: Tx, internId: string, now: Date): Promise<void> {
+  const [intern] = await tx
+    .select({ syncedThrough: interns.syncedThrough, toleranceMinutes: interns.toleranceMinutes })
+    .from(interns)
+    .where(eq(interns.userId, internId))
+    .for("no key update");
+  if (!intern) return;
+  const [owner] = await tx
+    .select({ active: user.active, createdAt: user.createdAt }).from(user).where(eq(user.id, internId));
+  if (!owner.active) return;
+
+  const yesterday = addDays(laPazDate(now), -1);
+  const first = intern.syncedThrough
+    ? addDays(intern.syncedThrough, 1) : laPazDate(owner.createdAt);
+  if (first > yesterday) return;
+
+  const blocks = await tx
+    .select().from(schedules).where(eq(schedules.internId, internId)).orderBy(asc(schedules.startTime));
+  const byWeekday = new Map<number, DaySchedule["blocks"]>();
+  for (const { weekday, startTime, endTime } of blocks)
+    byWeekday.set(weekday, [
+      ...(byWeekday.get(weekday) ?? []),
+      { startTime: startTime.slice(0, 5), endTime: endTime.slice(0, 5) },
+    ]);
+
+  const rows: (typeof workdays.$inferInsert)[] = [];
+  for (let date = first; date <= yesterday; date = addDays(date, 1)) {
+    const expected = byWeekday.get(weekdayOf(date));
+    if (expected)
+      rows.push({
+        internId, date,
+        schedule: { toleranceMinutes: intern.toleranceMinutes, blocks: expected },
+      });
+  }
+  if (rows.length)
+    await tx
+      .insert(workdays)
+      .values(rows)
+      .onConflictDoUpdate({
+        target: [workdays.internId, workdays.date],
+        set: { schedule: sql`coalesce(${workdays.schedule}, excluded.schedule)` },
+      });
+  await tx.update(interns).set({ syncedThrough: yesterday }).where(eq(interns.userId, internId));
+}
+
+/** Lo mismo, para antes de leer. Casi siempre está al día y no bloquea nada. */
+export async function ensureWorkdays(internId: string, now: Date): Promise<void> {
+  const [intern] = await db
+    .select({ syncedThrough: interns.syncedThrough }).from(interns).where(eq(interns.userId, internId));
+  if (!intern || (intern.syncedThrough && intern.syncedThrough >= addDays(laPazDate(now), -1))) return;
+  await db.transaction((tx) => syncWorkdays(tx, internId, now));
+}

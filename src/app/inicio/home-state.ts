@@ -1,4 +1,4 @@
-import { laPazTime } from "@/lib/time";
+import { laPazDate, laPazTime } from "@/lib/time";
 import { toSegments, type MarkKind } from "@/lib/workday";
 import { getToday, type MarkView } from "@/server/attendance";
 import { getOffice } from "@/server/office";
@@ -12,6 +12,8 @@ export const showMark = ({ at, ...mark }: MarkView): ShownMark => ({ ...mark, ti
 export type HomeState = {
   /** Hora del servidor en milisegundos. */
   now: number;
+  /** Fecha de las marcas que se muestran. */
+  date: string;
   next: MarkKind;
   marks: ShownMark[];
   minutes: number;
@@ -20,10 +22,12 @@ export type HomeState = {
 };
 
 export async function loadHome(internId: string): Promise<HomeState | null> {
-  const [today, office] = await Promise.all([getToday(internId), getOffice()]);
+  const now = new Date();
+  const [today, office] = await Promise.all([getToday(internId, now), getOffice()]);
   if (!today) return null;
   return {
-    now: Date.now(),
+    now: now.getTime(),
+    date: laPazDate(now),
     next: today.next,
     marks: today.marks.map(showMark),
     minutes: toSegments(today.marks).reduce((sum, { minutes }) => sum + (minutes ?? 0), 0),

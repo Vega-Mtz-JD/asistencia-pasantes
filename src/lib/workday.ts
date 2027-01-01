@@ -1,4 +1,4 @@
-import type { ScheduleBlock } from "./schedule";
+import { countsHours, type ReviewStatus } from "./day";
 import { laPazTime } from "./time";
 
 export const MARK_KINDS = ["in", "out"] as const;
@@ -40,16 +40,14 @@ export type Day = {
   segments: Segment[];
   minutes: number;
   holiday: string | null;
+  review: ReviewStatus;
 };
 
 /** Fechas de un mes AAAA-MM. En UTC, porque una fecha sola no tiene zona horaria. */
-function datesOf(month: string): { date: string; weekday: number }[] {
+function datesOf(month: string): string[] {
   const [year, number] = month.split("-").map(Number);
   const length = new Date(Date.UTC(year, number, 0)).getUTCDate();
-  return Array.from({ length }, (_, i) => {
-    const day = new Date(Date.UTC(year, number - 1, i + 1));
-    return { date: day.toISOString().slice(0, 10), weekday: day.getUTCDay() || 7 };
-  });
+  return Array.from({ length }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);
 }
 
 /** Días para mostrar de un mes, del más reciente al más antiguo. */
@@ -59,28 +57,33 @@ export function monthDays(input: {
   /** Desde y hasta cuándo se espera asistencia. */
   from: string;
   to: string | null;
-  schedule: ScheduleBlock[];
+  /** Días en que su horario lo esperaba. */
+  expected: Set<string>;
+  reviews: Map<string, ReviewStatus>;
   holidays: Map<string, string>;
   marks: Map<string, Mark[]>;
 }): Day[] {
   const { today, from, to } = input;
-  const workdays = new Set(input.schedule.map((block) => block.weekday));
   const days: Day[] = [];
-  for (const { date, weekday } of datesOf(input.month)) {
+  for (const date of datesOf(input.month)) {
     const segments = toSegments(input.marks.get(date) ?? []);
     const holiday = input.holidays.get(date) ?? null;
-    const minutes = segments.reduce((sum, segment) => sum + (segment.minutes ?? 0), 0);
+    const review = input.reviews.get(date) ?? "pending";
+    const minutes = countsHours(review)
+      ? segments.reduce((sum, segment) => sum + (segment.minutes ?? 0), 0) : 0;
     let status: DayStatus;
     if (segments.length) {
       const open = segments.at(-1)!.end === null;
       status = !open ? "complete" : date === today ? "working" : "missing-exit";
+    } else if (review !== "pending") {
+      status = "no-record";
     } else {
       if (date >= today || date < from || (to && date > to)) continue;
       if (holiday) status = "holiday";
-      else if (workdays.has(weekday)) status = "no-record";
+      else if (input.expected.has(date)) status = "no-record";
       else continue;
     }
-    days.push({ date, status, segments, minutes, holiday });
+    days.push({ date, status, segments, minutes, holiday, review });
   }
   return days.reverse();
 }

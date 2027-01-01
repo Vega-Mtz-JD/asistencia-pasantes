@@ -173,7 +173,7 @@ export function MarkPanel({ initial }: { initial: HomeState }) {
           {home.marks.some((mark) => mark.kind === "out") && (
             <>
               <p>Hoy llevas {formatDuration(home.minutes)}.</p>
-              <DescriptionForm description={home.description} />
+              <DescriptionForm key={home.date} date={home.date} description={home.description} />
             </>
           )}
           {home.asksLocation && (
