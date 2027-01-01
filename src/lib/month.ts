@@ -13,10 +13,12 @@ export function shiftMonth(month: string, by: number): string {
 
 export const currentMonth = (): string => laPazDate(new Date()).slice(0, 7);
 
-/** El mes de la dirección, o el actual si es inválido o todavía no llega. */
-export function readMonth(value: string | string[] | undefined): string {
-  const current = currentMonth();
-  return typeof value === "string" && MONTH.test(value) && value < current ? value : current;
+/** Hasta dónde avanza un calendario, para ver feriados y dejar notas. */
+export const lastMonth = (): string => shiftMonth(currentMonth(), 12);
+
+/** El mes de la dirección, o el actual si es inválido o pasa del último permitido. */
+export function readMonth(value: string | string[] | undefined, last = currentMonth()): string {
+  return typeof value === "string" && MONTH.test(value) && value <= last ? value : currentMonth();
 }
 
 /** Fechas de un mes AAAA-MM. En UTC, porque una fecha sola no tiene zona horaria. */

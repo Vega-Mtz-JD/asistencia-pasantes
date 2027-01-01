@@ -24,14 +24,16 @@ test("el pasante ve sus días, sus horas y cambia de mes", async ({ page }) => {
 
   await expect(page).toHaveURL(`/asistencia?mes=${past}`);
   await expect(page.getByRole("heading", { level: 2 })).toHaveText(new RegExp(nameOf(past), "i"));
-  await expect(page.getByText("6 h 3 min en total")).toBeVisible();
+  await expect(page.getByText("0 h aceptadas y 8 h en revisión").first()).toBeVisible();
+  await expect(page.getByRole("heading", { level: 3 }).first()).toContainText(/^(Semana del|Día)/);
   const day = (number: number) => page.getByRole("listitem").filter({ hasText: new RegExp(`\\b${number} de `) });
   await expect(day(10)).toContainText("08:02 a 12:05");
   await expect(day(10)).toContainText("14:00 a 16:00");
-  await expect(day(10)).toContainText("6 h 3 min");
+  await expect(day(10)).toContainText("En revisión");
+  await expect(day(10)).toContainText("Sumará día completo");
   await expect(day(10)).toContainText("Ordené el archivo");
-  await expect(day(11)).toContainText("Sin salida");
-  await expect(day(12)).toContainText("Sin registro");
+  await expect(day(11)).toContainText("Por corregir");
+  await expect(day(12)).toContainText("Sin llenar");
   await expectNoSidewaysScroll(page);
   await page.getByRole("link", { name: "Mes siguiente" }).click();
   await expect(page.getByRole("heading", { level: 2 })).toHaveText(new RegExp(nameOf(laPazDate(new Date()).slice(0, 7)), "i"));

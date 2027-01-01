@@ -23,7 +23,7 @@ test("marca la llegada en la oficina con un toque", async ({ page, context }) =>
   await arrive(page).click();
   await expect(page.getByRole("status")).toHaveText(/^Llegada registrada a las \d\d:\d\d, en oficina\.$/);
   await expect(leave(page)).toBeVisible();
-  await expect(page.getByRole("listitem")).toHaveText(/Llegada.*\d\d:\d\d.*en oficina/);
+  await expect(page.getByRole("region", { name: "Hoy" }).getByRole("listitem")).toHaveText(/Llegada.*\d\d:\d\d.*en oficina/);
   await expectNoSidewaysScroll(page);
   expect(await rows()).toMatchObject([{ kind: "in", location: "office", accuracyMeters: 20 }]);
   expect((await context.cookies()).find((cookie) => cookie.name === "dispositivo")).toMatchObject({

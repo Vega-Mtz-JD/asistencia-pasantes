@@ -83,7 +83,7 @@ test("agrega una salida olvidada y el supervisor la acepta", async ({ page }) =>
   await expect(button(page, "Corregir este día")).toHaveCount(0);
   await page.goto(`/asistencia?mes=${pastMonth}`);
   const row = main(page).getByRole("listitem").filter({ hasText: formatDay(date(6)) });
-  await expect(row).toContainText("Corrección pedida");
+  await expect(row).toContainText("En revisión");
 
   await decide(eva.userId, ana.userId, [await day(6)], { decision: "accept" });
   await page.reload();
@@ -132,7 +132,7 @@ test("quita una marca equivocada, o agrega un día que falta", async ({ page }) 
   await button(page, "Enviar a mi supervisor").click();
   await expect(main(page)).toContainText("Horas: 09:00 a 11:00");
   await page.goto(`/asistencia?mes=${pastMonth}`);
-  await expect(main(page).getByRole("listitem").filter({ hasText: formatDay(date(20)) })).toContainText("Corrección pedida");
+  await expect(main(page).getByRole("listitem").filter({ hasText: formatDay(date(20)) })).toContainText("En revisión");
 });
 
 test("un día cerrado, el de hoy y las fechas imposibles", async ({ page }) => {

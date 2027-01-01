@@ -13,9 +13,10 @@ import { DayActions } from "./day-actions";
 
 export const metadata: Metadata = { title: "Mi día" };
 
-export default async function DayPage({ params }: PageProps<"/asistencia/[fecha]">) {
+export default async function DayPage({ params, searchParams }: PageProps<"/asistencia/[fecha]">) {
   const user = await requireUser("intern");
   const { fecha } = await params;
+  const { editar } = await searchParams;
   const found = await getOwnDay(user.id, fecha);
   if (!found) notFound();
   const { day, isToday } = found;
@@ -49,13 +50,15 @@ export default async function DayPage({ params }: PageProps<"/asistencia/[fecha]
         )}
         {isToday && <p className="text-muted-foreground">Podrás corregir este día desde mañana.</p>}
         <DayActions
+          key={fecha}
+          startOpen={editar !== undefined}
           date={fecha}
           version={day?.version ?? null}
           question={day?.status === "observed" ? { id: day.id, version: day.version } : null}
           current={day?.segments.map(({ start, end }) => ({ start, end })) ?? []}
           previous={rejected?.proposed ?? null}
           description={rejected?.description ?? day?.description ?? ""}
-          next={next ? { href: `/asistencia/${next}`, label: `Siguiente día sin llenar: ${formatDay(next)}` } : null}
+          next={next ? { href: `/asistencia/${next}?editar`, label: `Siguiente día sin llenar: ${formatDay(next)}` } : null}
           asked={day && !closed && awaitsCorrection(day) ? day.correction!.id : null}
           canCorrect={!isToday && !closed && !(day && awaitsCorrection(day))}
         />

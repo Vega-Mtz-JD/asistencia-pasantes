@@ -12,7 +12,7 @@ import { requestCorrectionAction, respondAction, withdrawCorrectionAction } from
 import { CorrectionForm } from "./correction-form";
 
 /** Lo que el pasante puede hacer con un día: responder, llenarlo o corregirlo. */
-export function DayActions({ date, version, question, current, previous, description, next, asked, canCorrect }: {
+export function DayActions({ date, version, question, current, previous, description, next, asked, canCorrect, startOpen }: {
   date: string;
   /** Versión del día en pantalla, o null si no hay registro. */
   version: number | null;
@@ -27,9 +27,11 @@ export function DayActions({ date, version, question, current, previous, descrip
   /** La corrección que espera respuesta y todavía puede retirar. */
   asked: string | null;
   canCorrect: boolean;
+  /** Viene del calendario a llenar o corregir: el formulario ya abierto. */
+  startOpen: boolean;
 }) {
   const filling = current.length === 0;
-  const [correcting, setCorrecting] = useState(false);
+  const [correcting, setCorrecting] = useState(startOpen);
   const [message, setMessage] = useState<string>();
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);

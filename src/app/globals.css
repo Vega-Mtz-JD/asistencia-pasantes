@@ -6,6 +6,16 @@
 
 @theme inline {
   --color-background: var(--background);
+  --color-day-accepted: var(--day-accepted);
+  --color-on-day-accepted: var(--on-day-accepted);
+  --color-day-review: var(--day-review);
+  --color-on-day-review: var(--on-day-review);
+  --color-day-fix: var(--day-fix);
+  --color-on-day-fix: var(--on-day-fix);
+  --color-day-holiday: var(--day-holiday);
+  --color-on-day-holiday: var(--on-day-holiday);
+  --color-day-closed: var(--day-closed);
+  --color-day-empty: var(--day-empty);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-figtree);
   --font-heading: var(--font-figtree);
@@ -54,6 +64,17 @@
   --border: #d5dcec;
   --input: #b9c3da;
   --ring: #3d62d6;
+  /* Estados de un día: color y texto encima. Comprobados para daltonismo. */
+  --day-accepted: #1f7a4d;
+  --on-day-accepted: #ffffff;
+  --day-review: #3563cf;
+  --on-day-review: #ffffff;
+  --day-fix: #d98a1f;
+  --on-day-fix: #241500;
+  --day-holiday: #c3cadb;
+  --on-day-holiday: #16203f;
+  --day-closed: #7d879c;
+  --day-empty: #a9b1c2;
   --radius: 0.75rem;
 }
 
@@ -77,6 +98,16 @@
     --border: #2d3b6e;
     --input: #465690;
     --ring: #ffd68a;
+    --day-accepted: #2f9e68;
+    --on-day-accepted: #04150c;
+    --day-review: #5b86ee;
+    --on-day-review: #060d22;
+    --day-fix: #c98a20;
+    --on-day-fix: #1c1000;
+    --day-holiday: #56628a;
+    --on-day-holiday: #ffffff;
+    --day-closed: #8c97b5;
+    --day-empty: #65719a;
   }
 }
 

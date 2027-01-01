@@ -2,7 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, test } from "vitest";
 import { db } from "@/db";
 import { auditLogs, corrections, interns, marks, reviews } from "@/db/schema";
-import { getMonth, getToday, mark } from "@/server/attendance";
+import { getToday, mark } from "@/server/attendance";
 import { requestCorrection, respond, withdrawCorrection } from "@/server/corrections";
 import { getCalendar } from "@/server/calendar";
 import { getReport } from "@/server/reports";
@@ -294,8 +294,8 @@ describe("lo que ve el pasante", () => {
       schedule: [{ weekday: 1, startTime: "08:00", endTime: "12:00" }],
     }, monday);
     await ask(8, full);
-    expect((await getMonth(ana, "2027-01", monday))?.days.find((d) => d.date === "2027-01-08"))
-      .toMatchObject({ correction: "pending" });
+    expect((await getCalendar(ana, "2027-01", monday))?.days.find((d) => d.date === "2027-01-08"))
+      .toMatchObject({ state: "review" });
   });
 
   test("un feriado agregado tarde se dice en un día ya observado", async () => {
@@ -353,6 +353,6 @@ describe("retirar una corrección", () => {
     await ask(10, full);
     await withdrawCorrection(ana, (await day(10)).correction!.id, monday);
     expect(await day(10)).toBeUndefined();
-    expect((await getMonth(ana, "2027-01", monday))?.days.map((d) => d.date)).not.toContain("2027-01-10");
+    expect((await getCalendar(ana, "2027-01", monday))?.days.find((d) => d.date === "2027-01-10")).toMatchObject({ state: null });
   });
 });

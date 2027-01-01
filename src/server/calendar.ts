@@ -4,6 +4,7 @@ import { holidays, interns, schedules, user, workdays } from "@/db/schema";
 import { calendarState, type CalendarDay } from "@/lib/calendar";
 import { awaitsCorrection, REASON_LABELS } from "@/lib/day";
 import { datesOf } from "@/lib/month";
+import { hoursOf } from "@/lib/shift";
 import { addDays, laPazDate, weekdayOf } from "@/lib/time";
 import type { Range } from "./reports";
 import { loadDays } from "./review";
@@ -66,6 +67,7 @@ export async function loadCalendars(
         halfDays: day?.halfDays ?? null,
         suggested: day?.suggested ?? null,
         filledLater: day?.filledLater ?? false,
+        corrected: day?.corrected ?? false,
         comment: last ? last.comment ?? (last.reason && REASON_LABELS[last.reason]) : null,
       });
     }
@@ -78,14 +80,30 @@ export async function getCalendar(
   internId: string,
   month: string,
   now = new Date(),
-): Promise<{ since: string; days: CalendarDay[] } | null> {
+): Promise<{
+  /** Desde cuándo puede completar días. */
+  since: string;
+  days: CalendarDay[];
+  /** Lo aceptado en toda su pasantía. */
+  total: { hours: number; days: number };
+} | null> {
   const [owner] = await db
     .select({ start: interns.startDate, createdAt: user.createdAt })
     .from(interns)
     .innerJoin(user, eq(user.id, interns.userId))
     .where(eq(interns.userId, internId));
   if (!owner) return null;
+  const since = sinceOf(owner.start, owner.createdAt);
+  const today = laPazDate(now);
   const dates = datesOf(month);
-  const days = await loadCalendars([internId], { from: dates[0], to: dates.at(-1)! }, now, { own: true });
-  return { since: sinceOf(owner.start, owner.createdAt), days: days.get(internId)! };
+  const [first, last] = [dates[0], dates.at(-1)!];
+  const all = (await loadCalendars(
+    [internId], { from: first < since ? first : since, to: last > today ? last : today }, now, { own: true },
+  )).get(internId)!;
+  const accepted = all.filter((day) => day.halfDays);
+  return {
+    since,
+    days: all.filter((day) => day.date >= first && day.date <= last),
+    total: { hours: hoursOf(accepted.reduce((sum, day) => sum + day.halfDays!, 0)), days: accepted.length },
+  };
 }

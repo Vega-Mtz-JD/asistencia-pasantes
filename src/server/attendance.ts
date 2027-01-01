@@ -1,17 +1,13 @@
-import { and, asc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, type Db, type Tx } from "@/db";
-import { holidays, interns, marks, user, workdays } from "@/db/schema";
-import type { CorrectionStatus } from "@/lib/day";
+import { interns, marks, workdays } from "@/db/schema";
 import { locateMark, type LocationResult } from "@/lib/location";
-import { suggestHalves, type Halves } from "@/lib/shift";
 import { laPazDate, laPazTime } from "@/lib/time";
-import { MARK_KINDS, monthDays, type Day, type Mark, type MarkKind } from "@/lib/workday";
+import { MARK_KINDS, type Mark, type MarkKind } from "@/lib/workday";
 import { UserError, violates } from "./errors";
 import { getOffice } from "./office";
-import { getIntern } from "./organization";
 import { isOfficeNetwork } from "./request-info";
-import { ensureWorkdays } from "./workdays";
 
 export type MarkView = Mark & {
   location: LocationResult | null;
@@ -181,72 +177,4 @@ export async function setDescription(
     .where(and(eq(workdays.internId, internId), eq(workdays.date, date)))
     .returning({ id: workdays.id });
   if (!day) throw new UserError("Marca tu llegada antes de escribir.");
-}
-
-/** Días de un mes AAAA-MM y sus minutos, o null si faltan los datos del pasante. */
-export async function getMonth(
-  internId: string,
-  month: string,
-  now = new Date(),
-): Promise<{
-  /** Desde cuándo tiene cuenta, AAAA-MM-DD. */
-  since: string;
-  days: (Day & { description: string | null; correction: CorrectionStatus | null; corrected: boolean; halfDays: Halves | null })[];
-  minutes: number;
-} | null> {
-  const intern = await getIntern(internId);
-  if (!intern) return null;
-  await ensureWorkdays(internId, now);
-  const [owner] = await db
-    .select({ createdAt: user.createdAt }).from(user).where(eq(user.id, internId));
-  // Nadie debe ver vacíos de antes de que el sistema lo conociera.
-  const created = laPazDate(owner.createdAt);
-  const from = intern.startDate > created ? intern.startDate : created;
-
-  const [year, number] = month.split("-").map(Number);
-  const first = `${month}-01`;
-  const last = new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10);
-  const inMonth = and(
-    eq(workdays.internId, internId), gte(workdays.date, first), lte(workdays.date, last),
-  );
-  const saved = await db
-    .select({
-      date: workdays.date, description: workdays.description, status: workdays.status,
-      schedule: workdays.schedule, halfDays: workdays.halfDays,
-      correction: sql<CorrectionStatus | null>`(
-        select status from corrections where corrections.workday_id = "workdays"."id"
-        order by created_at desc limit 1
-      )`,
-      corrected: sql<boolean>`exists (
-        select 1 from corrections where corrections.workday_id = "workdays"."id" and corrections.status = 'accepted'
-      )`,
-    })
-    .from(workdays)
-    .where(inMonth);
-  const extras = new Map(
-    saved.map(({ date, description, correction, corrected, halfDays }) => [date, { description, correction, corrected, halfDays }]),
-  );
-  const rows = await db
-    .select({ date: workdays.date, kind: marks.kind, at: marks.markedAt })
-    .from(marks)
-    .innerJoin(workdays, eq(workdays.id, marks.workdayId))
-    .where(and(inMonth, isValid))
-    .orderBy(asc(marks.markedAt));
-  const byDate = new Map<string, Mark[]>();
-  for (const { date, ...row } of rows) byDate.set(date, [...(byDate.get(date) ?? []), row]);
-
-  const free = await db
-    .select().from(holidays).where(and(gte(holidays.date, first), lte(holidays.date, last)));
-  const days = monthDays({
-    month, today: laPazDate(now), from, to: intern.endDate ?? null,
-    expected: new Set(saved.filter((day) => day.schedule).map((day) => day.date)),
-    asked: new Set(saved.filter((day) => day.correction && day.correction !== "withdrawn").map((day) => day.date)),
-    reviews: new Map(saved.map((day) => [day.date, day.status])),
-    holidays: new Map(free.map(({ date, name }) => [date, name])), marks: byDate,
-  }).map((day) => ({
-    ...day, ...(extras.get(day.date) ?? { description: null, correction: null, corrected: false, halfDays: null }),
-  })).map((day) => ({
-    ...day, halfDays: day.review === "accepted" ? day.halfDays ?? suggestHalves(day.minutes) : null,
-  }));
-  return { since: created, days, minutes: days.reduce((sum, day) => sum + day.minutes, 0) };
 }

@@ -5,6 +5,7 @@ import { AlertList } from "@/components/alert-list";
 import { NoticeLink } from "@/components/notice-link";
 import { Sky } from "@/components/sky";
 import { TodayPanel } from "@/components/today-panel";
+import { lastMonth, readMonth } from "@/lib/month";
 import { addDays, laPazDate, laPazHour } from "@/lib/time";
 import { listAlerts } from "@/server/alerts";
 import { requireUser, type SessionUser } from "@/server/guard";
@@ -15,6 +16,7 @@ import { getTodayPanel } from "@/server/today";
 import { toQuery } from "@/app/informes/query";
 import { HOW_TO_SCAN } from "@/app/verificar/how-to-scan";
 import { loadHome } from "./home-state";
+import { InternBoard } from "./intern-board";
 import { MarkPanel } from "./mark-panel";
 import { NoticeCard } from "./notice-card";
 
@@ -29,9 +31,12 @@ const SECTIONS = [
   ["/admin/oficina", "Oficina", "Indica dónde queda, para reconocer las marcas hechas ahí."],
 ];
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: PageProps<"/inicio">) {
   const user = await requireUser();
-  if (user.role === "intern") return <InternHome user={user} />;
+  if (user.role === "intern") {
+    const { mes } = await searchParams;
+    return <InternHome user={user} month={readMonth(mes, lastMonth())} />;
+  }
   return (
     <AppShell user={user} title={`Hola, ${user.name.split(" ")[0]}`}>
       {user.role === "staff" ? <p className="max-w-prose text-lg">{HOW_TO_SCAN}</p> : <Overview user={user} />}
@@ -88,26 +93,29 @@ async function Overview({ user }: { user: SessionUser }) {
   );
 }
 
-async function InternHome({ user }: { user: SessionUser }) {
+async function InternHome({ user, month }: { user: SessionUser; month: string }) {
   const [home, unread] = await Promise.all([loadHome(user.id), needsNotice(user.id)]);
   return (
-    <div className="relative isolate flex flex-1 flex-col overflow-hidden px-5 pt-4 pb-10 text-white sm:px-10">
-      <Sky initialHour={laPazHour(new Date())} />
-      <div className="mx-auto grid w-full max-w-[59rem] gap-8 sm:gap-12">
-        <header><TopBar user={user} /></header>
-        <main className="grid gap-5">
-          <h1 id="saludo" tabIndex={-1} className="text-2xl font-medium outline-none">Hola, {user.name.split(" ")[0]}</h1>
-          {unread && <NoticeCard />}
-          {home ? (
-            <MarkPanel initial={home} />
-          ) : (
-            <p className="max-w-md rounded-2xl bg-[#101a4a]/90 px-5 py-4 text-lg">
-              Faltan datos en tu cuenta. Pide al administrador que los complete.
-            </p>
-          )}
-          {!unread && <NoticeLink />}
-        </main>
+    <main className="flex-1">
+      <div className="relative isolate overflow-hidden px-5 pt-4 pb-14 text-white sm:px-10 sm:pb-20">
+        <Sky initialHour={laPazHour(new Date())} />
+        <div className="mx-auto grid w-full max-w-[59rem] gap-8 sm:gap-12">
+          <header><TopBar user={user} /></header>
+          <div className="grid gap-5">
+            <h1 id="saludo" tabIndex={-1} className="text-2xl font-medium outline-none">Hola, {user.name.split(" ")[0]}</h1>
+            {unread && <NoticeCard />}
+            {home ? (
+              <MarkPanel initial={home} />
+            ) : (
+              <p className="max-w-md rounded-2xl bg-[#101a4a]/90 px-5 py-4 text-lg">
+                Faltan datos en tu cuenta. Pide al administrador que los complete.
+              </p>
+            )}
+            {!unread && <NoticeLink />}
+          </div>
+        </div>
       </div>
-    </div>
+      {home && <InternBoard userId={user.id} month={month} />}
+    </main>
   );
 }

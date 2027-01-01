@@ -29,6 +29,8 @@ export type CalendarDay = {
   suggested: Halves | null;
   /** Todo lo que tiene lo escribió después: ninguna marca se hizo ese día. */
   filledLater: boolean;
+  /** Una corrección aceptada cambió sus marcas. */
+  corrected: boolean;
   /** Qué le pidió corregir su supervisor y sigue sin respuesta. */
   comment: string | null;
 };

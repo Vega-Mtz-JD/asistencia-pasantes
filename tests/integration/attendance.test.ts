@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { db } from "@/db";
 import { marks, user, workdays } from "@/db/schema";
 import type { MarkKind } from "@/lib/workday";
-import { getMonth, getToday, mark, setDescription } from "@/server/attendance";
+import { getToday, mark, setDescription } from "@/server/attendance";
+import { getCalendar } from "@/server/calendar";
 import { saveOffice } from "@/server/office";
 import { saveArea, saveHoliday, saveIntern } from "@/server/organization";
 import { makeUser, resetDb } from "./helpers";
@@ -13,9 +14,9 @@ beforeEach(resetDb);
 const at = (time: string, date = "2027-01-05") => new Date(`${date}T${time}-04:00`);
 
 let admin: Awaited<ReturnType<typeof makeUser>>;
-async function makeIntern(patch: { endDate?: string; createdAt?: Date } = {}) {
+async function makeIntern(patch: { endDate?: string } = {}) {
   admin = await makeUser("admin");
-  const ana = await makeUser("intern", { createdAt: patch.createdAt ?? at("08:00:00", "2026-12-01") });
+  const ana = await makeUser("intern", { createdAt: at("08:00:00", "2026-12-01") });
   const areaId = await saveArea(admin.id, { name: `Área ${ana.id}`, floor: "2" });
   await saveIntern(admin.id, {
     userId: ana.id, areaId, career: "Sistemas", startDate: "2027-01-04", endDate: patch.endDate,
@@ -172,28 +173,20 @@ describe("descripción", () => {
 });
 
 describe("historial", () => {
-  test("solo muestra lo propio y suma los tramos completos", async () => {
+  test("solo muestra lo propio, con sus tramos", async () => {
     const [ana, juan] = [await makeIntern(), await makeIntern()];
     await send(ana, "in", at("08:02:00"));
     await send(ana, "out", at("12:05:00"));
     await send(ana, "in", at("14:00:00"));
     await send(juan, "in", at("09:00:00", "2027-01-06"));
-    const month = await getMonth(ana, "2027-01", at("10:00:00", "2027-01-07"));
-    expect(month?.minutes).toBe(243);
-    expect(month?.days.map((day) => [day.date, day.status])).toEqual([
-      ["2027-01-06", "no-record"], ["2027-01-05", "missing-exit"], ["2027-01-04", "no-record"],
+    const month = await getCalendar(ana, "2027-01", at("10:00:00", "2027-01-07"));
+    expect(month?.days.filter((day) => day.state).map((day) => [day.date, day.state, day.segments.length])).toEqual([
+      ["2027-01-04", "empty", 0], ["2027-01-05", "fix", 2], ["2027-01-06", "empty", 0],
     ]);
-  });
-
-  test("no muestra vacíos de antes de que existiera la cuenta", async () => {
-    // Las 23:00 del 5 en La Paz ya son el 6 en UTC.
-    const ana = await makeIntern({ createdAt: at("23:00:00", "2027-01-05") });
-    const month = await getMonth(ana, "2027-01", at("10:00:00", "2027-01-07"));
-    expect(month?.days.map((day) => day.date)).toEqual(["2027-01-06", "2027-01-05"]);
   });
 
   test("sin datos de pasante no hay historial", async () => {
     const [nueva] = await db.insert(user).values({ name: "N", email: "n@ejemplo.test", role: "intern" }).returning();
-    expect(await getMonth(nueva.id, "2027-01")).toBeNull();
+    expect(await getCalendar(nueva.id, "2027-01")).toBeNull();
   });
 });
