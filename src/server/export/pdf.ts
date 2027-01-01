@@ -29,7 +29,7 @@ const dayRow = (day: ReportDay): TableCell[] => {
   const { kind, minutes, lateMinutes } = dayFigures(day);
   return [
     formatDay(day.date),
-    day.segments.map(describeSegment).join(", ") || (day.holiday ? `Feriado: ${day.holiday}` : "Sin registro"),
+    day.segments.map(describeSegment).join(", ") || (day.holiday ? `Feriado: ${day.holiday}` : "Sin marcas"),
     kind === "attended" ? formatDuration(minutes) : "",
     lateMinutes ? formatDuration(lateMinutes) : "",
     REVIEW_LABELS[day.status],

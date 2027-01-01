@@ -12,13 +12,14 @@ export type ReportDay = {
 };
 
 /** "Sin registro" no es una falta: eso lo decide un supervisor. */
-export type Kind = "attended" | "absent" | "justified" | "unrecorded";
+export type Kind = "attended" | "absent" | "justified" | "unrecorded" | "unexpected";
 
 export const KIND_NAMES: Record<Kind, string> = {
   attended: "Asistió",
   absent: "No vino",
   justified: "Justificado",
   unrecorded: "Sin registro",
+  unexpected: "Día no esperado",
 };
 
 export type Figures = {
@@ -36,7 +37,8 @@ export function dayFigures({ status, segments, schedule }: ReportDay): Figures {
     .reduce((sum, { startTime, endTime }) => sum + minutesOf(endTime) - minutesOf(startTime), 0);
   const counts = countsHours(status) && segments.length > 0;
   if (!counts) {
-    const kind = status === "absent" || status === "justified" ? status : "unrecorded";
+    const kind = status === "absent" || status === "justified" ? status
+      : schedule ? "unrecorded" : "unexpected";
     return { kind, minutes: 0, expectedMinutes, lateMinutes: 0, missingExit: false };
   }
   const delay = schedule?.blocks.length
@@ -72,7 +74,7 @@ export function totalsOf(days: ReportDay[]): Totals {
   };
   for (const day of days) {
     const { kind, minutes, expectedMinutes, lateMinutes } = dayFigures(day);
-    totals[kind] += 1;
+    if (kind !== "unexpected") totals[kind] += 1;
     totals.lateMinutes += lateMinutes;
     if (lateMinutes) totals.lateDays += 1;
     if (isClosed(day.status)) {

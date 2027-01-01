@@ -25,6 +25,7 @@ test.each([
   ["2027-01-10", "2027-01-05", "La fecha inicial debe ser anterior a la final."],
   ["2027-01-15", "2027-01-15", "El informe llega hasta ayer. Elige una fecha anterior."],
   ["2027-02-30", "2027-03-01", "Revisa las fechas."],
+  ["0000-01-01", "0000-06-01", "Revisa las fechas."],
   ["ayer", "", "Revisa las fechas."],
   [["2027-01-01", "2027-01-02"], "", "Revisa las fechas."],
   ["2017-01-01", "2027-01-01", "Elige como máximo un año."],

@@ -48,6 +48,14 @@ describe("cuentas del informe", () => {
     expect(totalsOf([day("2027-01-06", status, [])])).toMatchObject({ unrecorded: 1, absent: 0, differenceMinutes: 0, openDays: 1 });
   });
 
+  test("sin marcas un día que no se lo esperaba no es «sin registro», pero sigue por revisar", () => {
+    const sunday = day("2027-01-10", "answered", [], { schedule: null });
+    const holiday = day("2027-01-06", "observed", [], { schedule: null, holiday: "Feriado" });
+    expect(dayFigures(sunday).kind).toBe("unexpected");
+    expect(totalsOf([sunday, holiday])).toEqual({ ...totalsOf([]), openDays: 2 });
+    expect(dayFigures({ ...sunday, status: "absent" }).kind).toBe("absent");
+  });
+
   test("un día cerrado como no vino no suma, aunque tenga marcas", () => {
     expect(dayFigures(day("2027-01-06", "absent", ["09:00-12:00"]))).toMatchObject({ kind: "absent", minutes: 0, lateMinutes: 0 });
   });

@@ -12,7 +12,7 @@ export type TodayPerson = {
   name: string;
   areaName: string;
   state: TodayState;
-  /** Hora de su última marca, HH:MM. */
+  /** HH:MM: su primera llegada si está, su última salida si se fue. */
   at: string | null;
 };
 
@@ -42,9 +42,11 @@ export async function getTodayPanel(viewerId: string, now = new Date()): Promise
     .innerJoin(workdays, eq(workdays.id, marks.workdayId))
     .where(and(inArray(workdays.internId, people.map((person) => person.internId)), eq(workdays.date, today), isValid))
     .orderBy(asc(marks.markedAt));
-  const last = new Map(rows.map((row) => [row.internId, row]));
+  const marksOf = Map.groupBy(rows, (row) => row.internId);
   return people.map(({ expected, ...person }) => {
-    const mark = last.get(person.internId);
-    return { ...person, state: mark?.kind ?? (expected ? "waiting" : "off"), at: mark ? laPazTime(mark.at) : null };
+    const own = marksOf.get(person.internId);
+    if (!own) return { ...person, state: expected ? "waiting" : "off", at: null };
+    const last = own.at(-1)!;
+    return { ...person, state: last.kind, at: laPazTime((last.kind === "in" ? own[0] : last).at) };
   });
 }

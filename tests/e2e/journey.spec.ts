@@ -18,6 +18,7 @@ async function nextDay(internId: string): Promise<string> {
 }
 
 test("de la marca a la aceptación", async ({ browser, baseURL }) => {
+  test.slow(); // Recorre cuatro cuentas seguidas.
   const ana = await seedIntern("Ana");
   const eva = await seedAccount("supervisor", "Eva");
   await db.insert(assignments).values({ assigneeId: eva.userId, internId: ana.userId });

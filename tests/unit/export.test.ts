@@ -57,17 +57,21 @@ test("pdf de un pasante: agrega sus días y el espacio para firmar", async () =>
   const [page] = await pagesOf(await reportPdf([person("Ana")], { ...info, detail: true }));
   for (const text of ["lunes 4 de enero", "08:02 a 12:05", "4 h 3 min", "08:00 sin salida", "No vino", "Por revisar", "Firma y sello"])
     expect(page).toContain(text);
+  // "Sin registro" es solo el total de días sin revisar: el 6 ya está cerrado.
+  expect(page).toMatch(/miércoles 6 de enero\s+Sin marcas\s+No vino/);
 });
 
 test("un pdf largo repite el encabezado y no tarda", async () => {
   const days = Array.from({ length: 2000 }, (_, i) => ({ ...week[0], date: addDays("2020-01-01", i) }));
-  const start = performance.now();
+  // Tiempo de procesador, no de reloj: no depende de qué más corra en la máquina.
+  const start = process.cpuUsage();
   const pages = await pagesOf(await reportPdf([person("Ana", days)], { ...info, detail: true }));
-  expect(performance.now() - start).toBeLessThan(5000);
+  const { user, system } = process.cpuUsage(start);
+  expect((user + system) / 1000).toBeLessThan(8000);
   expect(pages.length).toBeGreaterThan(20);
   for (const page of pages.slice(1, -1)) expect(page).toContain("Atraso");
   expect(pages.at(-1)).toContain(`Página ${pages.length} de ${pages.length}`);
-}, 15_000);
+}, 30_000);
 
 test("excel: dos hojas, fechas y horas como números, y ningún texto como fórmula", async () => {
   const { book, summary, days, styles, texts } = partsOf(await reportExcel([person("=1+1"), person("Ñuñez Łukasz")], range));

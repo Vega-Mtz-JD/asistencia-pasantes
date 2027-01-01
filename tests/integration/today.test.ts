@@ -37,6 +37,10 @@ test("quién llegó, quién se fue, a quién se espera y a quién hoy no le toca
     ["Dora", "off", null], ["Elsa", "off", null], ["Fito", "in", "09:00"],
   ];
   expect(await states(admin)).toEqual(everyone);
+  await press("Beto", "in", at("14:03"));
+  expect((await states(admin, at("14:10")))[1]).toEqual(["Beto", "in", "08:00"]);
+  await press("Beto", "out", at("18:00"));
+  expect((await states(admin, at("18:10")))[1]).toEqual(["Beto", "out", "18:00"]);
   expect((await states(admin, at("09:00", 11))).map(([, state]) => state))
     .toEqual(["waiting", "waiting", "waiting", "off", "off", "off"]);
 

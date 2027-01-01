@@ -29,6 +29,10 @@ test("varios días del mismo tipo son un solo aviso", () => {
     .toEqual(["Marcó con el mismo celular o computadora que Luis y otro pasante 2 días. Puede ser prestado."]);
 });
 
+test("un día que no se lo esperaba no avisa que falta el registro", () => {
+  expect(texts([day(4, { segments: [], schedule: null, status: "answered" })])).toEqual([]);
+});
+
 test("avisa de la demora pasados 7 días, no antes", () => {
   expect(texts([day(4)], "2027-01-11")).toEqual([]);
   expect(texts([day(4)], "2027-01-12")).toEqual(["Tiene días por revisar desde el lunes 4 de enero."]);

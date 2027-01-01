@@ -2,7 +2,7 @@ import { z } from "zod";
 import { addDays } from "./time";
 
 const MAX_DAYS = 366;
-const date = z.iso.date();
+const date = z.iso.date().refine((value) => value >= "2000-01-01");
 
 /**
  * Lee las fechas de un informe, que llega hasta ayer. Sin fechas usa el mes de ayer.
