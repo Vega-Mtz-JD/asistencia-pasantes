@@ -3,7 +3,9 @@ import {
   bigint, boolean, check, date, doublePrecision, index, integer, jsonb, pgEnum, pgTable, smallint, text, time,
   timestamp, uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { LOCATION_RESULTS } from "@/lib/location";
 import { ROLES } from "@/lib/roles";
+import { MARK_KINDS } from "@/lib/workday";
 
 const id = () => text("id").primaryKey().$defaultFn(() => crypto.randomUUID());
 const at = (name: string) => timestamp(name, { withTimezone: true });
@@ -130,6 +132,36 @@ export const assignments = pgTable("assignments", {
   uniqueIndex("assignment_intern").on(t.assigneeId, t.internId),
   uniqueIndex("assignment_area").on(t.assigneeId, t.areaId),
 ]);
+
+// ---- Asistencia ----
+
+/** Un día con marcas. La fecha es la de La Paz. */
+export const workdays = pgTable("workdays", {
+  id: id(),
+  internId: text("intern_id").notNull().references(() => interns.userId),
+  date: date("date").notNull(),
+  description: text("description"),
+}, (t) => [uniqueIndex("workday_intern_date").on(t.internId, t.date)]);
+
+export const markKindEnum = pgEnum("mark_kind", MARK_KINDS);
+export const locationResultEnum = pgEnum("location_result", LOCATION_RESULTS);
+
+/** La hora es la del servidor. Ubicación, red y dispositivo son pistas que envía el celular. */
+export const marks = pgTable("marks", {
+  id: id(),
+  workdayId: text("workday_id").notNull().references(() => workdays.id),
+  kind: markKindEnum("kind").notNull(),
+  markedAt: at("marked_at").notNull(),
+  /** Nulo si la oficina no estaba configurada. */
+  location: locationResultEnum("location"),
+  distanceMeters: integer("distance_meters"),
+  accuracyMeters: integer("accuracy_meters"),
+  /** Nulo si no había cómo saberlo. */
+  officeNetwork: boolean("office_network"),
+  deviceId: text("device_id").notNull(),
+  /** Lo crea el celular al tocar: reenviar la misma marca no la duplica. */
+  requestId: text("request_id").notNull().unique(),
+}, (t) => [index("mark_workday").on(t.workdayId, t.markedAt)]);
 
 /** Solo inserciones: un trigger de la migración rechaza cambios y borrados. */
 export const auditLogs = pgTable("audit_logs", {
