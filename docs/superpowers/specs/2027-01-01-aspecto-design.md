@@ -30,7 +30,7 @@ Todos salen de **una sola foto**: el Illimani y la ciudad, de EEJCC (Wikimedia C
 | Atardecer | 17:45 | Nublado o lluvia |
 | Noche | 19:00 | Lluvia de noche |
 
-- Una imagen se acepta solo si la silueta y la ciudad coinciden con la foto original. Mientras falte alguna, se usan las cuatro fotos reales de la muestra.
+- Una imagen se acepta solo si la silueta y la ciudad coinciden con la foto original. Las ocho ya pasaron esa revisión.
 - Cada fondo se guarda en dos capas, cielo y montaña, en tamaño para computadora y para celular. Solo se descarga el del momento. Meta: menos de 250 KB en celular y 550 KB en computadora.
 - Mientras carga, o si falla, se ve un degradado de los mismos tonos y todo se puede usar.
 - **Créditos de las fotos** nombra al autor, enlaza el original y la licencia, y dice que la luz y el clima se cambiaron con IA. Los fondos conservan la licencia CC BY-SA; el código no cambia la suya.

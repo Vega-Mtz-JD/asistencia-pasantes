@@ -42,17 +42,17 @@ export const SCENES = ["amanecer", "dia", "tarde", "atardecer", "noche", "nublad
 export type SceneId = (typeof SCENES)[number];
 export type Weather = "clear" | "cloudy" | "rain";
 export function sceneAt(hour: number, weather?: Weather): SceneId;
-export type Scene = { sky: string; front: string; skySmall: string; frontSmall: string; tint: string; gradient: [string, string]; peak: { x: number; y: number; width: number } };
+export type Scene = { sky: string; front: string; skySmall: string; frontSmall: string; tint: string; veil: number; gradient: [string, string] };
 export const SCENE: Record<SceneId, Scene>;
 ```
-`peak` ubica el Illimani en la foto, de 0 a 1, para alinear las fotos reales mientras falten las de IA.
+`veil` es la opacidad del velo azul que va solo sobre el cielo, detrás del reloj: amanecer 0.34, dia 0.17, tarde 0.33, atardecer 0.12, nublado y lluvia 0.43, las noches 0. Todos los fondos comparten marco (1920 × 1423) y el Illimani cae en el mismo punto: x 0.51, y 0.346, ancho 0.34.
 
-- [ ] Prueba de `sceneAt`: 5.49 → noche, 5.5 → amanecer, 7.5 → dia, 15.5 → tarde, 17.75 → atardecer, 19 → noche, 0 → noche. Con `cloudy`: dia → nublado, noche → noche. Con `rain`: dia → lluvia, noche → lluvia-noche.
+Las ocho imágenes ya están generadas, alineadas y recortadas en `.superpowers/aspecto/ia`; los originales, en `fondos-ia`, fuera de git.
+
+- [ ] Prueba de `sceneAt`: 5.49 → noche, 5.5 → amanecer, 7.5 → dia, 15.5 → tarde, 17.75 → atardecer, 19 → noche, 0 → noche. Con `cloudy`: dia → nublado, noche → noche (de noche nublado se ve igual). Con `rain`: dia → lluvia, noche → lluvia-noche.
 - [ ] Prueba de archivos: cada ruta de `SCENE` existe y cada par cumple su peso máximo.
 - [ ] Ejecutar `npx vitest run tests/unit/scene.test.ts`. Esperado: falla porque no existe el módulo.
-- [ ] `scripts/fondos.mjs <carpeta>`: parte de `.superpowers/aspecto/capas.mjs`. Recorta con el borde suave ya aprobado y escribe dos tamaños, 1920 y 960 px de ancho.
-- [ ] Para imágenes de IA, el script primero las ajusta al tamaño de la base y las alinea con desplazamiento y escala. Rechaza la que tenga más de 4 px de diferencia media en la silueta a 1920 px y dice cuál fue. Como la descarga gratuita es más chica, toma el detalle fino de la foto base y la luz de la imagen de IA.
-- [ ] Mientras falte una imagen de IA, `SCENE` usa la foto real de la muestra: tarde y nublado usan la del día; lluvia-noche, la de noche.
+- [ ] `scripts/fondos.mjs <carpeta>`: une en un solo script, legible, los pasos ya probados de `.superpowers/aspecto/ia` (alinear con la foto base, seguir el borde, separar en capas). Escribe 1920 px para computadora y 900 px, recortado al Illimani, para celular. Rechaza una imagen cuya silueta se aparte más de 4 px en promedio y dice cuál fue.
 - [ ] Ejecutar la prueba. Esperado: pasa. Commit `feat: fondos del Illimani según la hora`.
 
 ### Tarea 2: Identidad y navegación
