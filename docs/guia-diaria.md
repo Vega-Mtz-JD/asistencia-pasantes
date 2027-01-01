@@ -124,7 +124,7 @@ Para seguir con Claude, abre esta misma sesión en la aplicación y escribe qué
 - **Etapa 1**, cuentas, áreas y horarios: terminada, en la rama `main`.
 - **Etapa 2**, marcar e historial: terminada, en la rama `main`.
 - **Etapa 3**, QR, verificación, revisión del supervisor y correcciones: terminada, en la rama `main`.
-- **Etapa 4**, informes, avisos y observador: programada en la rama `etapa-4`. Falta unirla a `main`.
+- **Etapa 4**, informes, avisos y observador: terminada, en la rama `main`. Falta subirla a GitHub para que se publique.
 - **GitHub:** el código está en https://github.com/Vega-Mtz-JD/asistencia-pasantes y es público.
 - **Publicación:** https://asistencia-pasantes.vercel.app, con la base en Neon. Muestra lo que está en la rama `main` de GitHub.
 
