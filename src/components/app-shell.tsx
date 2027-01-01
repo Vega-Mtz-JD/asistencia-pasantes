@@ -18,7 +18,7 @@ const MENU: Record<Role, { href: string; label: string }[]> = {
   supervisor: [HOME],
   staff: [HOME],
   viewer: [HOME],
-  intern: [HOME, { href: "/asistencia", label: "Mi asistencia" }],
+  intern: [HOME, { href: "/mi-qr", label: "Mi QR" }, { href: "/asistencia", label: "Mi asistencia" }],
 };
 
 const headerButton =

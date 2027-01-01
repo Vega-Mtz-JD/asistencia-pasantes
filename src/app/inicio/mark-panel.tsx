@@ -1,6 +1,7 @@
 "use client";
 
 import { motion, useReducedMotion } from "motion/react";
+import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { locate } from "@/lib/locate";
 import { LOCATION_LABELS } from "@/lib/location";
@@ -150,6 +151,10 @@ export function MarkPanel({ initial }: { initial: HomeState }) {
             Marcar sin ubicación
           </button>
         )}
+        <Link href="/mi-qr"
+          className="flex h-11 items-center justify-center rounded-full border border-white/60 bg-[#101a4a]/60 font-medium outline-none focus-visible:ring-3 focus-visible:ring-[#ffd68a]">
+          Mostrar mi QR
+        </Link>
         <div role="status">
           {phase === "locating" && <span className="sr-only">Buscando tu ubicación…</span>}
           {done && <Confirmation mark={done} />}

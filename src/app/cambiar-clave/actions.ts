@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { changeOwnPassword } from "@/server/accounts";
 import { run } from "@/server/action";
 import { getSessionUser } from "@/server/guard";
+import { landing } from "@/server/qr";
 
 export async function changePassword(data: FormData) {
   const user = await getSessionUser();
@@ -17,6 +18,6 @@ export async function changePassword(data: FormData) {
       repeat: String(data.get("repeat") ?? ""),
     }),
   );
-  if (result.ok) redirect("/inicio");
+  if (result.ok) redirect(await landing());
   return result;
 }

@@ -6,7 +6,12 @@ const databaseUrl = assertTestDatabase(
     "postgres://asistencia:asistencia@127.0.0.1:5433/asistencia_e2e_test",
 );
 process.env.DATABASE_URL = databaseUrl;
-const baseURL = "http://localhost:3100";
+// La base y el puerto se pueden cambiar para correr varias partes (--shard) a la vez.
+const port = process.env.E2E_PORT ?? "3100";
+const baseURL = `http://localhost:${port}`;
+// Las pruebas firman códigos QR con la misma clave que el servidor.
+process.env.BETTER_AUTH_SECRET = "solo-para-pruebas-solo-para-pruebas";
+process.env.BETTER_AUTH_URL = baseURL;
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -16,12 +21,12 @@ export default defineConfig({
   use: { baseURL, locale: "es-BO", trace: "retain-on-failure" },
   // Requiere `npm run build` antes: se prueba lo mismo que se publica.
   webServer: {
-    command: "npx next start -p 3100",
+    command: `npx next start -p ${port}`,
     url: `${baseURL}/ingresar`,
     reuseExistingServer: false,
     env: {
       DATABASE_URL: databaseUrl,
-      BETTER_AUTH_SECRET: "solo-para-pruebas-solo-para-pruebas",
+      BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
       BETTER_AUTH_URL: baseURL,
     },
   },

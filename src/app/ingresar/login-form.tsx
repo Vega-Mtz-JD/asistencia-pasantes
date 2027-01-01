@@ -17,7 +17,7 @@ const field =
 
 const noSubscription = () => () => {};
 
-export function LoginForm() {
+export function LoginForm({ destination }: { destination: string }) {
   const router = useRouter();
   // Falso hasta que carga el código: antes de eso el botón no podría ingresar.
   const ready = useSyncExternalStore(noSubscription, () => true, () => false);
@@ -36,7 +36,7 @@ export function LoginForm() {
         });
         if (result.error) setError(messageFor(result.error.status));
         else {
-          router.replace("/inicio");
+          router.replace(destination);
           // Descarta pantallas guardadas de una sesión anterior.
           router.refresh();
         }
