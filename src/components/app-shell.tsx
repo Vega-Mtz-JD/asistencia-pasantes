@@ -41,7 +41,7 @@ export function TopBar({ user }: { user: SessionUser }) {
         </form>
       </div>
       {!user.mustChangePassword && MENU[user.role].length > 1 && (
-        <nav aria-label="Principal" className="-mx-1 flex w-full gap-1 overflow-x-auto p-1">
+        <nav aria-label="Principal" className="-mx-1 flex w-full flex-wrap gap-1 p-1">
           {MENU[user.role].map(({ href, label }) => (
             <NavLink key={href} href={href}>{label}</NavLink>
           ))}

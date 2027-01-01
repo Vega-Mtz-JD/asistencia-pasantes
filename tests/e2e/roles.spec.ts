@@ -26,6 +26,9 @@ for (const role of ROLES)
     await expect(page.getByRole("heading", { name: "Hola, Ana" })).toBeVisible();
     await expect(page.getByText(ROLE_LABELS[role], { exact: true })).toBeVisible();
     await expectNoSidewaysScroll(page);
+    // El encabezado recorta lo que sobra: que nada quede fuera de la pantalla.
+    for (const item of await page.getByRole("banner").locator("a, button").all())
+      await expect(item).toBeInViewport({ ratio: 1 });
 
     await page.goto("/admin/cuentas");
     const denied = page.getByText("No tienes permiso para ver esta página.");
