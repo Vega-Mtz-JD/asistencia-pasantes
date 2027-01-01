@@ -20,18 +20,27 @@ Estilo aprobado sobre una muestra interactiva el 1 de enero de 2027. Este docume
 
 La hora es la del servidor, en La Paz. Se ve un solo fondo a la vez; el cambio es un fundido corto.
 
-| Momento | Desde | Foto |
-|---|---|---|
-| Amanecer | 05:30 | Mauricio Espejo Chura, CC BY-SA 4.0 |
-| Día | 07:30 | Jgbmac, CC BY-SA 4.0 |
-| Tarde | 15:30 | La del día, con luz más cálida |
-| Atardecer | 17:45 | Parallelepiped09, CC BY-SA 4.0 |
-| Noche | 19:00 | EEJCC, CC BY-SA 4.0 |
+Todos salen de **una sola foto**: el Illimani y la ciudad, de EEJCC (Wikimedia Commons, CC BY-SA 4.0). Una IA de imágenes cambia solo la luz, el cielo y el clima, así la montaña queda igual en todos.
 
-- El Illimani queda en el mismo lugar en todas.
-- Cada foto se guarda en dos capas, cielo y montaña, en tamaño para computadora y para celular. Solo se descarga la del momento. Meta: menos de 250 KB en celular y 550 KB en computadora.
+| Momento | Desde | Con lluvia o nubes |
+|---|---|---|
+| Amanecer | 05:30 | Nublado o lluvia |
+| Día | 07:30 | Nublado o lluvia |
+| Tarde | 15:30 | Nublado o lluvia |
+| Atardecer | 17:45 | Nublado o lluvia |
+| Noche | 19:00 | Lluvia de noche |
+
+- Una imagen se acepta solo si la silueta y la ciudad coinciden con la foto original. Mientras falte alguna, se usan las cuatro fotos reales de la muestra.
+- Cada fondo se guarda en dos capas, cielo y montaña, en tamaño para computadora y para celular. Solo se descarga el del momento. Meta: menos de 250 KB en celular y 550 KB en computadora.
 - Mientras carga, o si falla, se ve un degradado de los mismos tonos y todo se puede usar.
-- El autor y la licencia se ven en la foto o en **Créditos de las fotos**, con enlace al original y el aviso de que se recortaron. Las fotos adaptadas conservan su licencia CC BY-SA; el código no cambia la suya.
+- **Créditos de las fotos** nombra al autor, enlaza el original y la licencia, y dice que la luz y el clima se cambiaron con IA. Los fondos conservan la licencia CC BY-SA; el código no cambia la suya.
+
+## Clima
+
+- El servidor consulta el clima de La Paz en Open-Meteo, cada 30 minutos como mucho. No envía ningún dato de las personas ni la ubicación de la oficina.
+- Si no responde, se muestra el cielo despejado, sin aviso ni espera.
+- La lluvia cae con código, suave y solo en el ingreso y el inicio. De noche, algunas luces de la ciudad titilan despacio.
+- Open-Meteo es gratis para uso no comercial y pide citarlo. Se puede apagar con una variable.
 
 ## Movimiento
 
@@ -75,7 +84,7 @@ La barra de la jornada muestra lo trabajado frente al horario de hoy. Sin horari
 
 ## Comprobaciones
 
-- Contraste de al menos 4,5:1 en todo texto sobre foto, medido en las cinco horas; 3:1 en números grandes.
+- Contraste de al menos 4,5:1 en todo texto sobre foto, medido en todos los fondos; 3:1 en números grandes.
 - Ancho de 320 px sin desplazamiento lateral, modo claro y oscuro, teclado y lector de pantalla.
 - Marcar sigue visible sin bajar en un celular de 360 × 640.
 - La muestra llegó a 60 cuadros por segundo en la laptop; falta medir un celular real.
@@ -83,7 +92,6 @@ La barra de la jornada muestra lo trabajado frente al horario de hoy. Sin horari
 
 ## Después
 
-- Nubes o lluvia según el clima.
 - Elegir un fondo fijo en la cuenta.
 - Logo de la institución, si lo autorizan.
 
