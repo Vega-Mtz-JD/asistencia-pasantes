@@ -24,6 +24,33 @@ const MENU: Record<Role, { href: string; label: string }[]> = {
 const headerButton =
   "inline-block rounded-full border border-white/50 px-3.5 py-1.5 text-sm font-medium outline-none hover:bg-white/15 focus-visible:ring-3 focus-visible:ring-[#ffd68a]";
 
+/** Nombre, menú y salida. Va sobre el cielo. */
+export function TopBar({ user }: { user: SessionUser }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+      <div className="leading-tight">
+        <p className="font-semibold">{user.name}</p>
+        <p className="text-sm">{ROLE_LABELS[user.role]}</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {!user.mustChangePassword && (
+          <Link href="/cambiar-clave" className={headerButton}>Contraseña</Link>
+        )}
+        <form action={signOut}>
+          <button className={headerButton}>Cerrar sesión</button>
+        </form>
+      </div>
+      {!user.mustChangePassword && MENU[user.role].length > 1 && (
+        <nav aria-label="Principal" className="-mx-1 flex w-full gap-1 overflow-x-auto p-1">
+          {MENU[user.role].map(({ href, label }) => (
+            <NavLink key={href} href={href}>{label}</NavLink>
+          ))}
+        </nav>
+      )}
+    </div>
+  );
+}
+
 /** Marco de las pantallas privadas: cielo arriba y fondo liso para trabajar. */
 export function AppShell({
   user,
@@ -39,27 +66,7 @@ export function AppShell({
       <header className="relative isolate overflow-hidden px-5 pt-4 pb-10 text-white sm:px-10 sm:pb-14">
         <Sky strip initialHour={laPazHour(new Date())} />
         <div className="mx-auto grid max-w-[59rem] gap-8">
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-            <div className="leading-tight">
-              <p className="font-semibold">{user.name}</p>
-              <p className="text-sm">{ROLE_LABELS[user.role]}</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {!user.mustChangePassword && (
-                <Link href="/cambiar-clave" className={headerButton}>Contraseña</Link>
-              )}
-              <form action={signOut}>
-                <button className={headerButton}>Cerrar sesión</button>
-              </form>
-            </div>
-            {!user.mustChangePassword && MENU[user.role].length > 1 && (
-              <nav aria-label="Principal" className="-mx-1 flex w-full gap-1 overflow-x-auto p-1">
-                {MENU[user.role].map(({ href, label }) => (
-                  <NavLink key={href} href={href}>{label}</NavLink>
-                ))}
-              </nav>
-            )}
-          </div>
+          <TopBar user={user} />
           <h1 className="text-4xl font-light tracking-tight text-balance sm:text-5xl">{title}</h1>
         </div>
       </header>

@@ -9,5 +9,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!ingresar|api/auth|api/salud|_next/|.*\\.[a-z0-9]+$).*)"],
+  matcher: ["/((?!ingresar|api/auth|api/marcas|api/salud|_next/|.*\\.[a-z0-9]+$).*)"],
 };

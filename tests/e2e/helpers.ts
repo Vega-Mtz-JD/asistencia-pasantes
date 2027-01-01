@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { user } from "@/db/schema";
+import { areas, interns, office, schedules, user } from "@/db/schema";
 import type { Role } from "@/lib/roles";
 import { createAccount } from "@/server/accounts";
 import { resetDb } from "../integration/helpers";
@@ -35,3 +35,21 @@ export async function enter(page: Page, credentials: { email: string; password: 
   await signIn(page, credentials);
   await expect(page).toHaveURL("/inicio");
 }
+
+/** Pasante con área y horario, listo para marcar. */
+export async function seedIntern(name: string) {
+  const account = await seedAccount("intern", name);
+  const [area] = await db.insert(areas).values({ name: `Área de ${name}`, floor: "2" }).returning();
+  await db.insert(interns).values({
+    userId: account.userId, areaId: area.id, career: "Sistemas", startDate: "2026-01-01",
+  });
+  await db.insert(schedules).values(
+    [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+      internId: account.userId, weekday, startTime: "08:00", endTime: "12:00",
+    })),
+  );
+  return account;
+}
+
+export const OFFICE = { latitude: -16.5, longitude: -68.13 };
+export const seedOffice = () => db.insert(office).values({ ...OFFICE, radiusMeters: 100, networks: [] });

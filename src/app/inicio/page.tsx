@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AppShell } from "@/components/app-shell";
-import { requireUser } from "@/server/guard";
+import { AppShell, TopBar } from "@/components/app-shell";
+import { Sky } from "@/components/sky";
+import { laPazHour } from "@/lib/time";
+import { requireUser, type SessionUser } from "@/server/guard";
+import { loadHome } from "./home-state";
+import { MarkPanel } from "./mark-panel";
 
 export const metadata: Metadata = { title: "Inicio" };
 
@@ -14,6 +18,7 @@ const SECTIONS = [
 
 export default async function HomePage() {
   const user = await requireUser();
+  if (user.role === "intern") return <InternHome user={user} />;
   return (
     <AppShell user={user} title={`Hola, ${user.name.split(" ")[0]}`}>
       {user.role === "admin" ? (
@@ -33,5 +38,27 @@ export default async function HomePage() {
         </p>
       )}
     </AppShell>
+  );
+}
+
+async function InternHome({ user }: { user: SessionUser }) {
+  const home = await loadHome(user.id);
+  return (
+    <div className="relative isolate flex flex-1 flex-col overflow-hidden px-5 pt-4 pb-10 text-white sm:px-10">
+      <Sky initialHour={laPazHour(new Date())} />
+      <div className="mx-auto grid w-full max-w-[59rem] gap-8 sm:gap-12">
+        <header><TopBar user={user} /></header>
+        <main className="grid gap-5">
+          <h1 className="text-2xl font-medium">Hola, {user.name.split(" ")[0]}</h1>
+          {home ? (
+            <MarkPanel initial={home} />
+          ) : (
+            <p className="max-w-md rounded-2xl bg-[#101a4a]/90 px-5 py-4 text-lg">
+              Faltan datos en tu cuenta. Pide al administrador que los complete.
+            </p>
+          )}
+        </main>
+      </div>
+    </div>
   );
 }
