@@ -127,7 +127,7 @@ Para seguir con Claude, abre esta misma sesión en la aplicación y escribe qué
 - **Etapa 3**, QR, verificación, revisión del supervisor y correcciones: terminada, en la rama `main`.
 - **Etapa 4**, informes, avisos y observador: terminada, en la rama `main` y publicada.
 - **Planilla por jornadas:** medio día o día completo, confirmados por el supervisor. En la rama `main` y publicada.
-- **Etapa 6**, calendario, días pasados, notas y paneles: en la rama `etapa-6-calendario`, sin publicar.
+- **Etapa 6**, calendario, días pasados, notas y paneles: terminada, en la rama `main` y publicada.
 - **GitHub:** el código está en https://github.com/Vega-Mtz-JD/asistencia-pasantes y es público.
 - **Publicación:** https://asistencia-pasantes.vercel.app, con la base en Neon. Muestra lo que está en la rama `main` de GitHub.
 
