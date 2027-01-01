@@ -43,22 +43,45 @@ function partsOf(excel: Buffer) {
   }
 }
 
-test("pdf de un grupo: un resumen con los mismos números", async () => {
+test("pdf de un grupo: medios días, días completos y horas de planilla", async () => {
   const pages = await pagesOf(await reportPdf([person("Ñuñez Łukasz"), person("Ana")], { ...info, detail: false }));
   expect(pages).toHaveLength(1);
   for (const text of [
-    "Informe de asistencia", "1 de enero de 2027", "31 de enero de 2027", "Eva Núñez", "1 de febrero de 2027, 10:30",
-    "Ñuñez Łukasz", "7 h 43 min", "−4 h 17 min", "1 (20 min)", "Página 1 de 1",
+    "Planilla de asistencia", "Enero de 2027", "Eva Núñez", "1 de febrero de 2027, 10:30", "Medios días", "Días completos", "Página 1 de 1",
   ]) expect(pages[0]).toContain(text);
+  // Medios días, completos, total, no vino, justificado y por revisar.
+  expect(pages[0]).toMatch(/Ñuñez Łukasz\s+Sistemas\s+2\s+0\s+8 horas\s+1\s+0\s+1/);
   expect(pages[0]).not.toContain("Firma");
 });
 
-test("pdf de un pasante: agrega sus días y el espacio para firmar", async () => {
-  const [page] = await pagesOf(await reportPdf([person("Ana")], { ...info, detail: true }));
-  for (const text of ["lunes 4 de enero", "08:02 a 12:05", "4 h 3 min", "08:00 sin salida", "No vino", "Por revisar", "Firma y sello"])
-    expect(page).toContain(text);
-  // "Sin registro" es solo el total de días sin revisar: el 6 ya está cerrado.
-  expect(page).toMatch(/miércoles 6 de enero\s+Sin marcas\s+No vino/);
+test("planilla de un pasante: jornadas, observaciones, total y firmas, sin horas exactas", async () => {
+  const blocks = [...schedule.blocks, { startTime: "14:00", endTime: "18:00" }];
+  const extra: ReportDay[] = [
+    { ...week[0], date: "2027-01-11", halfDays: 2 },
+    { ...week[0], date: "2027-01-12", halfDays: 3 },
+    { ...week[0], date: "2027-01-16", schedule: null },
+    { ...week[0], date: "2027-01-22", schedule: null, holiday: "Estado Plurinacional" },
+    { ...week[0], date: "2027-01-25", status: "justified", segments: [] },
+  ];
+  const [page, ...rest] = await pagesOf(await reportPdf([person("Ana", [...week, ...extra])], { ...info, detail: true }));
+  expect(rest).toEqual([]);
+  for (const text of [
+    /Horario\s+Medio tiempo/, /lunes 4 de enero\s+Medio día\s+4/, /miércoles 6 de enero\s+No vino/, /jueves 7 de enero\s+Por revisar/,
+    /lunes 11 de enero\s+Día completo\s+8\s+Se quedó medio día más/, /martes 12 de enero\s+Día y medio\s+12\s+Se quedó un día más/,
+    /sábado 16 de enero\s+Medio día\s+4\s+Fuera de su horario/, /viernes 22 de enero\s+Medio día\s+4\s+Feriado: Estado Plurinacional/,
+    /lunes 25 de enero\s+Justificado/, /Total\s+5 medios días y 2 días completos\s+36 horas/,
+    "Falta revisar 1 día, que no suma todavía.", "Firma del pasante", "Firma y sello del responsable",
+  ]) expect(page).toMatch(text);
+  expect(page).not.toMatch(/08:|min\b/);
+  const full = await pagesOf(await reportPdf([person("Ana", [{ ...week[0], schedule: { ...schedule, blocks } }])], { ...info, detail: true }));
+  expect(full[0]).toMatch(/Horario\s+Tiempo completo/);
+});
+
+test("un mes de 31 días cabe en una hoja con las firmas", async () => {
+  const days = Array.from({ length: 31 }, (_, i) => ({ ...week[0], date: addDays("2027-01-01", i), halfDays: 2 as const }));
+  const pages = await pagesOf(await reportPdf([person("Ana", [...days.slice(0, 30), { ...days[30], status: "pending" }])], { ...info, detail: true }));
+  expect(pages).toHaveLength(1);
+  expect(pages[0]).toContain("Firma del pasante");
 });
 
 test("un pdf largo repite el encabezado y no tarda", async () => {
@@ -69,7 +92,7 @@ test("un pdf largo repite el encabezado y no tarda", async () => {
   const { user, system } = process.cpuUsage(start);
   expect((user + system) / 1000).toBeLessThan(8000);
   expect(pages.length).toBeGreaterThan(20);
-  for (const page of pages.slice(1, -1)) expect(page).toContain("Atraso");
+  for (const page of pages.slice(1, -1)) expect(page).toContain("Observaciones");
   expect(pages.at(-1)).toContain(`Página ${pages.length} de ${pages.length}`);
 }, 30_000);
 
@@ -85,8 +108,11 @@ test("excel: dos hojas, fechas y horas como números, y ningún texto como fórm
   // Excel cuenta días desde 1900: 46391 es el 4 de enero de 2027, y 243 minutos son 0.16875 días.
   expect(days).toContain("<v>46391</v>");
   expect(days).toContain(`<v>${243 / 1440}</v>`);
-  expect(summary).toContain(`<v>${463 / 1440}</v>`);
-  expect(summary).toContain("<v>-4.28</v>");
+  // Planilla: dos medios días, 8 horas. Las horas exactas solo están en "Días".
+  expect(texts).toContain("Total de horas");
+  expect(summary).toMatch(/<v>2<\/v>.*<v>0<\/v>.*<v>8<\/v>/);
+  expect(summary).not.toContain(`<v>${463 / 1440}</v>`);
+  expect(texts).toContain("Medio día");
 });
 
 test("sin nadie, ambos lo dicen", async () => {

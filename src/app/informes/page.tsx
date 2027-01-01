@@ -4,7 +4,7 @@ import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
 import { FormError, SelectField } from "@/components/form";
 import { Button } from "@/components/ui/button";
-import { COLUMNS } from "@/lib/report";
+import { COLUMNS, SHEET_COLUMNS } from "@/lib/report";
 import { formatDay } from "@/lib/time";
 import { requireUser } from "@/server/guard";
 import { getFilters, getReport, type ReportRow } from "@/server/reports";
@@ -70,6 +70,10 @@ const about = (row: ReportRow) =>
 const reviewed = (row: ReportRow) =>
   row.reviewedThrough ? `Revisado hasta el ${formatDay(row.reviewedThrough)}` : "Sin días revisados";
 
+/** Las demás horas exactas quedan en el detalle de cada persona, para que los nombres quepan. */
+const ONLY_IN_DETAIL = ["Horas por revisar", "Horas totales", "Diferencia"];
+const TABLE = [...SHEET_COLUMNS, ...COLUMNS.filter(({ label }) => !ONLY_IN_DETAIL.includes(label))];
+
 /** Tabla en la computadora y una tarjeta por persona en el celular. */
 function Rows({ rows, query }: { rows: ReportRow[]; query: string }) {
   const name = (row: ReportRow) => (
@@ -81,8 +85,8 @@ function Rows({ rows, query }: { rows: ReportRow[]; query: string }) {
         <thead>
           <tr className="border-b align-bottom">
             <th scope="col" className="py-2 pr-3 font-medium">Pasante</th>
-            {COLUMNS.map(({ label }) => (
-              <th key={label} scope="col" className="px-2 py-2 text-right font-medium">{label}</th>
+            {TABLE.map(({ label }) => (
+              <th key={label} scope="col" className="px-1.5 py-2 text-right font-medium">{label}</th>
             ))}
           </tr>
         </thead>
@@ -94,8 +98,8 @@ function Rows({ rows, query }: { rows: ReportRow[]; query: string }) {
                 <span className="block text-muted-foreground">{about(row)}</span>
                 <span className="block text-muted-foreground">{reviewed(row)}</span>
               </th>
-              {COLUMNS.map(({ label, value }) => (
-                <td key={label} className="px-2 py-3 text-right whitespace-nowrap tabular-nums">{value(row.totals)}</td>
+              {TABLE.map(({ label, value }) => (
+                <td key={label} className="px-1.5 py-3 text-right whitespace-nowrap tabular-nums">{value(row.totals)}</td>
               ))}
             </tr>
           ))}

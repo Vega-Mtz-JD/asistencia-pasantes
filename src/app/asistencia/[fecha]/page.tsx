@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { DayFacts, LastReview, PendingCorrection } from "@/components/day-facts";
 import { awaitsCorrection, isClosed, REVIEW_LABELS } from "@/lib/day";
+import { describeHalves } from "@/lib/shift";
 import { formatDay } from "@/lib/time";
 import { requireUser } from "@/server/guard";
 import { getOwnDay } from "@/server/review";
@@ -28,7 +29,7 @@ export default async function DayPage({ params }: PageProps<"/asistencia/[fecha]
         </Link>
         {day ? (
           <div className="grid gap-3">
-            {!isToday && day.visible && <p className="font-medium">{REVIEW_LABELS[day.status]}</p>}
+            {!isToday && day.visible && <p className="font-medium">{REVIEW_LABELS[day.status]}{day.halfDays && `. Suma ${describeHalves(day.halfDays)}`}</p>}
             <DayFacts day={day} />
             <LastReview day={day} />
             <PendingCorrection day={day} title="Pediste corregir este día" />

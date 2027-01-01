@@ -1,4 +1,5 @@
 import { countsHours, isClosed, type DaySchedule, type ReviewStatus } from "./day";
+import { sheetHours, suggestHalves, type Halves } from "./shift";
 import { formatDuration, minutesOf, type Segment } from "./workday";
 
 /** Un día para las cuentas del informe. */
@@ -9,6 +10,8 @@ export type ReportDay = {
   holiday: string | null;
   /** Nulo si ese día no se lo esperaba: feriado, fuera de su horario o de la pasantía. */
   schedule: DaySchedule | null;
+  /** Medios días que decidió el supervisor. Nulo si no lo decidió o aceptó antes de que se guardara. */
+  halfDays?: Halves | null;
 };
 
 /** "Sin registro" no es una falta: eso lo decide un supervisor. */
@@ -30,25 +33,29 @@ export type Figures = {
   /** Desde la hora de entrada. 0 si llegó dentro de la tolerancia. */
   lateMinutes: number;
   missingExit: boolean;
+  /** Medios días que suma en la planilla: 0 mientras no se acepte. */
+  halves: 0 | Halves;
 };
 
-export function dayFigures({ status, segments, schedule }: ReportDay): Figures {
+export function dayFigures({ status, segments, schedule, halfDays }: ReportDay): Figures {
   const expectedMinutes = status === "justified" ? 0 : (schedule?.blocks ?? [])
     .reduce((sum, { startTime, endTime }) => sum + minutesOf(endTime) - minutesOf(startTime), 0);
   const counts = countsHours(status) && segments.length > 0;
   if (!counts) {
     const kind = status === "absent" || status === "justified" ? status
       : schedule ? "unrecorded" : "unexpected";
-    return { kind, minutes: 0, expectedMinutes, lateMinutes: 0, missingExit: false };
+    return { kind, minutes: 0, expectedMinutes, lateMinutes: 0, missingExit: false, halves: 0 };
   }
   const delay = schedule?.blocks.length
     ? minutesOf(segments[0].start) - minutesOf(schedule.blocks[0].startTime) : 0;
+  const minutes = segments.reduce((sum, segment) => sum + (segment.minutes ?? 0), 0);
   return {
     kind: "attended",
-    minutes: segments.reduce((sum, segment) => sum + (segment.minutes ?? 0), 0),
+    minutes,
     expectedMinutes,
     lateMinutes: schedule && delay > schedule.toleranceMinutes ? delay : 0,
     missingExit: segments.at(-1)!.end === null,
+    halves: status === "accepted" ? halfDays ?? suggestHalves(minutes) : 0,
   };
 }
 
@@ -65,16 +72,21 @@ export type Totals = {
   /** Hechas menos esperadas, solo en días aceptados o cerrados como "no vino". */
   differenceMinutes: number;
   openDays: number;
+  /** Para la planilla, solo de días aceptados. */
+  halfDays: number;
+  fullDays: number;
 };
 
 export function totalsOf(days: ReportDay[]): Totals {
   const totals: Totals = {
     attended: 0, absent: 0, justified: 0, unrecorded: 0, lateDays: 0, lateMinutes: 0,
-    acceptedMinutes: 0, openMinutes: 0, differenceMinutes: 0, openDays: 0,
+    acceptedMinutes: 0, openMinutes: 0, differenceMinutes: 0, openDays: 0, halfDays: 0, fullDays: 0,
   };
   for (const day of days) {
-    const { kind, minutes, expectedMinutes, lateMinutes } = dayFigures(day);
+    const { kind, minutes, expectedMinutes, lateMinutes, halves } = dayFigures(day);
     if (kind !== "unexpected") totals[kind] += 1;
+    totals.halfDays += halves % 2;
+    totals.fullDays += Math.floor(halves / 2);
     totals.lateMinutes += lateMinutes;
     if (lateMinutes) totals.lateDays += 1;
     if (isClosed(day.status)) {
@@ -92,8 +104,17 @@ export function totalsOf(days: ReportDay[]): Totals {
 export const formatDifference = (minutes: number): string =>
   `${minutes > 0 ? "+" : minutes < 0 ? "−" : ""}${formatDuration(Math.abs(minutes))}`;
 
-/** Las columnas del informe, en orden. Las usan la pantalla, el PDF y el Excel. */
-export const COLUMNS: { label: string; value: (totals: Totals) => string }[] = [
+export type Column = { label: string; value: (totals: Totals) => string };
+
+/** Lo que va a la planilla: sin horas exactas. */
+export const SHEET_COLUMNS: Column[] = [
+  { label: "Medios días", value: (t) => String(t.halfDays) },
+  { label: "Días completos", value: (t) => String(t.fullDays) },
+  { label: "Total de horas", value: (t) => `${sheetHours(t)} horas` },
+];
+
+/** El detalle con horas exactas, para quien revisa. */
+export const COLUMNS: Column[] = [
   { label: KIND_NAMES.attended, value: (t) => String(t.attended) },
   { label: KIND_NAMES.absent, value: (t) => String(t.absent) },
   { label: KIND_NAMES.justified, value: (t) => String(t.justified) },

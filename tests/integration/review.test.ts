@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { db } from "@/db";
 import { auditLogs, reviews, workdays } from "@/db/schema";
 import { mark } from "@/server/attendance";
-import { saveArea, saveHoliday, saveIntern, setAssignments } from "@/server/organization";
+import { removeHoliday, saveArea, saveHoliday, saveIntern, setAssignments } from "@/server/organization";
 import { acceptAll, decide, getReview, listReviewable, type ReviewDay } from "@/server/review";
 import { makeUser, resetDb } from "./helpers";
 
@@ -95,9 +95,9 @@ describe("aceptar todo", () => {
   test("cierra los completos y deja los que tienen dudas", async () => {
     const { ana, eva, days, pick, statuses } = await setup();
     await decide(eva, ana, await pick(5), { decision: "observe", reason: "late" }, monday);
-    expect(await acceptAll(eva, ana, await days(), monday)).toEqual({ accepted: 2, changed: 0 });
+    expect(await acceptAll(eva, ana, await days(), monday)).toEqual({ accepted: 1, changed: 0 });
     expect(await statuses()).toEqual([
-      "4 accepted", "5 observed", "6 pending", "7 pending", "8 pending", "9 accepted", "11 pending",
+      "4 accepted", "5 observed", "6 pending", "7 pending", "8 pending", "9 pending", "11 pending",
     ]);
     expect((await getReview(eva, ana, undefined, monday))?.reviewedThrough).toBe("2027-01-04");
   });
@@ -116,9 +116,9 @@ describe("aceptar todo", () => {
     await setAssignments(admin, raul, { internIds: [], areaIds: [areaId] });
     const seen = await days();
     const results = await Promise.all([acceptAll(eva, ana, seen, monday), acceptAll(raul, ana, seen, monday)]);
-    expect(results.map((r) => r.accepted).sort()).toEqual([0, 3]);
-    expect(results.map((r) => r.changed).sort()).toEqual([0, 3]);
-    expect(await db.select().from(reviews)).toHaveLength(3);
+    expect(results.map((r) => r.accepted).sort()).toEqual([0, 2]);
+    expect(results.map((r) => r.changed).sort()).toEqual([0, 2]);
+    expect(await db.select().from(reviews)).toHaveLength(2);
     const six = await pick(6);
     const both = await Promise.allSettled([
       decide(eva, ana, six, { decision: "absent" }, monday), decide(raul, ana, six, { decision: "justify" }, monday),
@@ -133,6 +133,56 @@ describe("aceptar todo", () => {
     const [today] = await db.select().from(workdays).where(eq(workdays.date, "2027-01-11"));
     expect(await acceptAll(eva, ana, [today], monday)).toEqual({ accepted: 0, changed: 1 });
     await expect(decide(eva, ana, [today], { decision: "accept" }, monday)).rejects.toThrow(CHANGED);
+  });
+});
+
+describe("cuánto suma cada día", () => {
+  const halves = async (ana: string) =>
+    (await db.select().from(workdays).where(eq(workdays.internId, ana)).orderBy(asc(workdays.date)))
+      .filter((day) => day.status === "accepted").map((day) => [Number(day.date.slice(8)), day.halfDays]);
+
+  test("sugiere, y deja aparte los días distintos a su horario", async () => {
+    const { admin, ana, eva, days } = await setup();
+    await punch(ana, 5, "14:00", "17:00");
+    await saveHoliday(admin, { date: "2027-01-04", name: "Feriado" });
+    expect((await days()).map(({ usual, suggested, halfDays }) => [usual, suggested, halfDays])).toEqual([
+      [false, 1, null], [false, 2, null], [false, null, null], [false, 1, null], [false, null, null], [false, 1, null],
+    ]);
+    expect(await acceptAll(eva, ana, await days(), monday)).toEqual({ accepted: 0, changed: 0 });
+    await removeHoliday(admin, "2027-01-04");
+    expect(await acceptAll(eva, ana, await days(), monday)).toEqual({ accepted: 1, changed: 0 });
+    expect(await halves(ana)).toEqual([[4, 1]]);
+  });
+
+  test("el supervisor confirma o cambia, queda en la auditoría y reabrir lo borra", async () => {
+    const { ana, eva, pick } = await setup();
+    const [four, nine] = await pick(4, 9);
+    await decide(eva, ana, [{ ...four, halfDays: 3 }, { id: nine.id, version: nine.version }], { decision: "accept" }, monday);
+    expect(await halves(ana)).toEqual([[4, 3], [9, 1]]);
+    const logs = (await db.select().from(auditLogs)).filter((log) => log.action === "workday.accept");
+    expect(logs.find((log) => log.entityId === four.id)?.after).toMatchObject({ halfDays: 3, suggested: 1 });
+    const closed = (await getReview(eva, ana, "2027-01", monday))!.days.filter((day) => day.id === four.id);
+    expect(closed[0]).toMatchObject({ halfDays: 3, suggested: 1 });
+    await decide(eva, ana, closed, { decision: "reopen", comment: "x" }, monday);
+    expect((await pick(4))[0].halfDays).toBeNull();
+    expect(await halves(ana)).toEqual([[9, 1]]);
+  });
+
+  test("un día aceptado antes de este cambio usa la sugerencia", async () => {
+    const { ana, eva, pick } = await setup();
+    const [four] = await pick(4);
+    await db.update(workdays).set({ status: "accepted" }).where(eq(workdays.id, four.id));
+    const month = (await getReview(eva, ana, "2027-01", monday))!.days;
+    expect(month.find((day) => day.id === four.id)).toMatchObject({ halfDays: 1 });
+  });
+
+  test("solo admite medio día, día completo o día y medio", async () => {
+    const { ana, eva, pick, statuses } = await setup();
+    const [four] = await pick(4);
+    for (const halfDays of [0, 4, 1.5, "2"] as never[])
+      await expect(decide(eva, ana, [{ ...four, halfDays }], { decision: "accept" }, monday))
+        .rejects.toThrow("Recarga la página e intenta de nuevo.");
+    expect((await statuses())[0]).toBe("4 pending");
   });
 });
 

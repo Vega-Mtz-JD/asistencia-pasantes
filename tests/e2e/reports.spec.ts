@@ -35,6 +35,7 @@ async function setup(role: Role = "supervisor") {
 
 async function expectWeek(page: Page) {
   for (const [label, value] of [
+    ["Medios días", "2"], ["Días completos", "0"], ["Total de horas", "8 horas"],
     ["Asistió", "3"], ["No vino", "1"], ["Justificado", "1"], ["Sin registro", "0"], ["Atrasos", "1 (20 min)"],
     ["Horas aceptadas", "7 h 43 min"], ["Horas por revisar", "3 h 45 min"], ["Horas totales", "11 h 28 min"], ["Diferencia", "−4 h 17 min"],
   ])

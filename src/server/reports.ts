@@ -61,8 +61,8 @@ async function load(who: SQL | undefined, { from, to }: Range, now: Date): Promi
   const daysOf = Map.groupBy(rows, (row) => row.internId);
 
   return people.map((person) => {
-    const days = (daysOf.get(person.internId) ?? []).map(({ date, status, holiday, segments, schedule }): ReportDay =>
-      ({ date, status, holiday, segments, schedule }));
+    const days = (daysOf.get(person.internId) ?? []).map(({ date, status, holiday, segments, schedule, halfDays }): ReportDay =>
+      ({ date, status, holiday, segments, schedule, halfDays }));
     return { ...person, reviewedThrough: reviewed.get(person.internId) ?? null, totals: totalsOf(days), days };
   });
 }
@@ -75,7 +75,7 @@ export async function readDays(
     db
       .select({
         id: workdays.id, internId: workdays.internId, date: workdays.date, status: workdays.status,
-        schedule: workdays.schedule, holiday: holidays.name,
+        schedule: workdays.schedule, holiday: holidays.name, halfDays: workdays.halfDays,
         inside: sql<boolean>`${workdays.date} >= ${interns.startDate}
           and (${interns.endDate} is null or ${workdays.date} <= ${interns.endDate})`,
       })

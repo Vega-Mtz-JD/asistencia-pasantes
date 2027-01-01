@@ -64,6 +64,13 @@
       "when": 1798805421848,
       "tag": "0008_correcciones",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798818559782,
+      "tag": "0009_jornadas",
+      "breakpoints": true
     }
   ]
 }

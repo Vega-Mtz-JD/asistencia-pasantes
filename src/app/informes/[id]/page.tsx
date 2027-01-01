@@ -8,6 +8,7 @@ import { FormError } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import { REVIEW_LABELS } from "@/lib/day";
 import { dayFigures } from "@/lib/report";
+import { describeHalves } from "@/lib/shift";
 import { formatDay } from "@/lib/time";
 import { formatDuration } from "@/lib/workday";
 import { requireUser } from "@/server/guard";
@@ -56,7 +57,7 @@ export default async function InternReportPage({ params, searchParams }: PagePro
                 <li key={day.id} className="grid gap-3 py-5">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-4">
                     <h2 className="text-lg font-semibold">{formatDay(day.date)}</h2>
-                    <p className="text-muted-foreground">{REVIEW_LABELS[day.status]}</p>
+                    <p className="text-muted-foreground">{REVIEW_LABELS[day.status]}{day.halfDays && `. Suma ${describeHalves(day.halfDays)}`}</p>
                   </div>
                   <DayFacts day={day} />
                   {late.get(day.date)! > 0 && (

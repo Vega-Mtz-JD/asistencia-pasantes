@@ -81,7 +81,7 @@ Desde un celular prueba la página publicada: https://asistencia-pasantes.vercel
 
 1. Como administrador, supervisor u observador, abre **Informes**.
 2. Elige las fechas o toca el nombre de un mes. Puedes filtrar por área o por pasante.
-3. Toca **Descargar PDF** o **Descargar Excel**. Para el PDF con el detalle por día y el espacio para firmar, abre primero a la persona.
+3. Toca **Descargar PDF** o **Descargar Excel**. Para la planilla con sus días y el espacio para firmar, abre primero a la persona.
 
 El informe llega hasta ayer. **Cómo se cuenta**, al final de la página, explica cada columna.
 
@@ -125,6 +125,7 @@ Para seguir con Claude, abre esta misma sesión en la aplicación y escribe qué
 - **Etapa 2**, marcar e historial: terminada, en la rama `main`.
 - **Etapa 3**, QR, verificación, revisión del supervisor y correcciones: terminada, en la rama `main`.
 - **Etapa 4**, informes, avisos y observador: terminada, en la rama `main` y publicada.
+- **Planilla por jornadas:** medio día o día completo, confirmados por el supervisor. Programada en la rama `etapa-4-planilla`; falta unirla y publicarla.
 - **GitHub:** el código está en https://github.com/Vega-Mtz-JD/asistencia-pasantes y es público.
 - **Publicación:** https://asistencia-pasantes.vercel.app, con la base en Neon. Muestra lo que está en la rama `main` de GitHub.
 

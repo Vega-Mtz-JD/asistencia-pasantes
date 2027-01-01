@@ -5,7 +5,7 @@ import type { Decision, Reason } from "@/lib/day";
 import { run, type ActionResult } from "@/server/action";
 import { decideCorrection } from "@/server/corrections";
 import { requireUser } from "@/server/guard";
-import { acceptAll, decide, type DayRef } from "@/server/review";
+import { acceptAll, decide, type DayChoice, type DayRef } from "@/server/review";
 
 /** Siempre actualiza la lista: un error suele ser porque algo cambió. */
 async function asSupervisor<T>(work: (supervisorId: string) => Promise<T>): Promise<ActionResult<T>> {
@@ -21,7 +21,7 @@ export async function acceptAllAction(internId: string, seen: DayRef[]) {
 
 export async function decideAction(
   internId: string,
-  days: DayRef[],
+  days: DayChoice[],
   input: { decision: Decision; reason?: Reason; comment?: string },
 ) {
   return asSupervisor((id) => decide(id, internId, days, input));

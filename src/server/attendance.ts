@@ -4,6 +4,7 @@ import { db, type Db, type Tx } from "@/db";
 import { holidays, interns, marks, user, workdays } from "@/db/schema";
 import type { CorrectionStatus } from "@/lib/day";
 import { locateMark, type LocationResult } from "@/lib/location";
+import { suggestHalves, type Halves } from "@/lib/shift";
 import { laPazDate, laPazTime } from "@/lib/time";
 import { MARK_KINDS, monthDays, type Day, type Mark, type MarkKind } from "@/lib/workday";
 import { UserError, violates } from "./errors";
@@ -190,7 +191,7 @@ export async function getMonth(
 ): Promise<{
   /** Desde cuándo tiene cuenta, AAAA-MM-DD. */
   since: string;
-  days: (Day & { description: string | null; correction: CorrectionStatus | null; corrected: boolean })[];
+  days: (Day & { description: string | null; correction: CorrectionStatus | null; corrected: boolean; halfDays: Halves | null })[];
   minutes: number;
 } | null> {
   const intern = await getIntern(internId);
@@ -211,7 +212,7 @@ export async function getMonth(
   const saved = await db
     .select({
       date: workdays.date, description: workdays.description, status: workdays.status,
-      schedule: workdays.schedule, 
+      schedule: workdays.schedule, halfDays: workdays.halfDays,
       correction: sql<CorrectionStatus | null>`(
         select status from corrections where corrections.workday_id = "workdays"."id"
         order by created_at desc limit 1
@@ -223,7 +224,7 @@ export async function getMonth(
     .from(workdays)
     .where(inMonth);
   const extras = new Map(
-    saved.map(({ date, description, correction, corrected }) => [date, { description, correction, corrected }]),
+    saved.map(({ date, description, correction, corrected, halfDays }) => [date, { description, correction, corrected, halfDays }]),
   );
   const rows = await db
     .select({ date: workdays.date, kind: marks.kind, at: marks.markedAt })
@@ -243,7 +244,9 @@ export async function getMonth(
     reviews: new Map(saved.map((day) => [day.date, day.status])),
     holidays: new Map(free.map(({ date, name }) => [date, name])), marks: byDate,
   }).map((day) => ({
-    ...day, ...(extras.get(day.date) ?? { description: null, correction: null, corrected: false }),
+    ...day, ...(extras.get(day.date) ?? { description: null, correction: null, corrected: false, halfDays: null }),
+  })).map((day) => ({
+    ...day, halfDays: day.review === "accepted" ? day.halfDays ?? suggestHalves(day.minutes) : null,
   }));
   return { since: created, days, minutes: days.reduce((sum, day) => sum + day.minutes, 0) };
 }

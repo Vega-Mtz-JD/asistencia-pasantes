@@ -4,6 +4,7 @@ import { AppShell } from "@/components/app-shell";
 import { MonthNav } from "@/components/month-nav";
 import { REVIEW_LABELS } from "@/lib/day";
 import { monthName, readMonth } from "@/lib/month";
+import { describeHalves } from "@/lib/shift";
 import { addDays, formatDay, laPazDate } from "@/lib/time";
 import { formatDuration, type Day } from "@/lib/workday";
 import { getMonth } from "@/server/attendance";
@@ -26,6 +27,7 @@ const notesOf = (day: HistoryDay): string[] =>
     day.review !== "absent" && NOTES[day.status],
     day.holiday && `Feriado: ${day.holiday}`,
     day.review !== "pending" && REVIEW_LABELS[day.review],
+    day.halfDays && `Suma ${describeHalves(day.halfDays)}`,
     day.corrected && "Corregido",
     day.correction === "pending" && "Corrección pedida",
     day.correction === "rejected" && "Corrección rechazada",

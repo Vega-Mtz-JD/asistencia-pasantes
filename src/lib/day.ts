@@ -64,12 +64,13 @@ export type CorrectionStatus = (typeof CORRECTION_STATUSES)[number];
 export const awaitsCorrection = (day: { correction: { status: CorrectionStatus } | null }) =>
   day.correction?.status === "pending";
 
-/** Si "Aceptar todo" cierra este día. */
+/** Si "Aceptar todo" cierra este día: completo y como dice su horario. */
 export const canAcceptAll = (day: {
   status: ReviewStatus;
   complete: boolean;
+  usual: boolean;
   correction: { status: CorrectionStatus } | null;
-}) => day.status === "pending" && day.complete && !awaitsCorrection(day);
+}) => day.status === "pending" && day.complete && day.usual && !awaitsCorrection(day);
 
 export const DECISION_LABELS: Record<Decision, string> = {
   accept: "Aceptar",

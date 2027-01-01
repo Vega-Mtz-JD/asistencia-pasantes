@@ -7,6 +7,7 @@ import {
   allowedDecisions, awaitsCorrection, canAcceptAll, countsHours, DECISION_RESULT, DECISIONS, isClosed, REASONS, reviewedThrough,
   type CorrectionStatus, type DaySchedule, type Decision, type Reason, type ReviewStatus,
 } from "@/lib/day";
+import { HALVES, isUsual, suggestHalves, type Halves } from "@/lib/shift";
 import { laPazDate, weekdayOf } from "@/lib/time";
 import { toSegments, type Segment } from "@/lib/workday";
 import { marksByDay, type MarkView } from "./attendance";
@@ -17,6 +18,8 @@ import { ensureAll, ensureWorkdays, hasPendingCorrection, isVisible } from "./wo
 
 /** Un día y la versión que la persona tenía en pantalla. */
 export type DayRef = { id: string; version: number };
+/** Con cuántos medios días se acepta. Sin eso vale la sugerencia. */
+export type DayChoice = DayRef & { halfDays?: Halves | null };
 
 export type ReviewDay = DayRef & {
   date: string;
@@ -27,6 +30,12 @@ export type ReviewDay = DayRef & {
   /** Horario de ese día. Vacío si no se lo esperaba. */
   schedule: DaySchedule["blocks"];
   description: string | null;
+  /** Medios días que sugiere lo trabajado. Nulo sin marcas. */
+  suggested: Halves | null;
+  /** Medios días que suma en la planilla. Nulo si no está aceptado. */
+  halfDays: Halves | null;
+  /** Lo trabajado coincide con su horario. */
+  usual: boolean;
   /** Tiene marcas y la última es una salida. */
   complete: boolean;
   lastReview: {
@@ -104,13 +113,18 @@ export async function loadDays(from: Db | Tx, where: SQL | undefined): Promise<R
   const lastCorrections = new Map(asked.map(({ workdayId, ...correction }) => [workdayId, correction]));
   const corrected = new Set(asked.filter((c) => c.status === "accepted").map((c) => c.workdayId));
 
-  return rows.map(({ id, version, date, status, schedule, description, holiday, visible }) => {
+  return rows.map(({ id, version, date, status, schedule, description, holiday, visible, halfDays }) => {
     const own = marks.get(id) ?? [];
     const segments = toSegments(own);
+    const worked = segments.reduce((sum, segment) => sum + (segment.minutes ?? 0), 0);
+    const suggested = segments.length ? suggestHalves(worked) : null;
     return {
       id, version, date, status, segments, marks: own, description, holiday, visible,
-      minutes: countsHours(status)
-        ? segments.reduce((sum, segment) => sum + (segment.minutes ?? 0), 0) : 0,
+      minutes: countsHours(status) ? worked : 0,
+      suggested,
+      // Los días aceptados antes de que se guardara usan la sugerencia.
+      halfDays: status === "accepted" ? halfDays ?? suggested : null,
+      usual: isUsual(worked, holiday ? [] : schedule?.blocks ?? []),
       schedule: schedule?.blocks ?? [],
       complete: segments.length > 0 && segments.at(-1)!.end !== null,
       lastReview: lastReviews.get(id) ?? null,
@@ -222,37 +236,42 @@ export async function getReview(
   return { ...intern, days, reviewedThrough: reviewedThrough(all) };
 }
 
-const refsInput = z.array(z.object({ id: z.string(), version: z.int() })).max(1000);
+const refsInput = z.array(z.object({
+  id: z.string(), version: z.int(), halfDays: z.literal(HALVES).nullish(),
+})).max(1000);
 
 /** Bloquea los días enviados que todavía son de ese pasante, ya pasaron y se muestran. */
-async function lockDays(tx: Tx, internId: string, refs: DayRef[], now: Date) {
+async function lockDays(tx: Tx, internId: string, refs: DayChoice[], now: Date) {
   const parsed = refsInput.safeParse(refs);
   if (!parsed.success) throw new UserError(RELOAD);
   const versions = new Map(parsed.data.map(({ id, version }) => [id, version]));
-  if (!versions.size) return { versions, days: [] };
+  const chosen = new Map(parsed.data.map(({ id, halfDays }) => [id, halfDays]));
+  if (!versions.size) return { versions, chosen, days: [] };
   const mine = and(
     eq(workdays.internId, internId), inArray(workdays.id, [...versions.keys()]),
     lt(workdays.date, laPazDate(now)),
   );
   // En orden de fecha, para que dos supervisores no se esperen mutuamente.
   await tx.select({ id: workdays.id }).from(workdays).where(mine).orderBy(asc(workdays.date)).for("no key update");
-  return { versions, days: await loadDays(tx, and(mine, isVisible)) };
+  return { versions, chosen, days: await loadDays(tx, and(mine, isVisible)) };
 }
 
 async function record(
   tx: Tx, supervisorId: string, days: ReviewDay[],
   input: { decision: Decision; reason?: Reason | null; comment?: string | null }, now: Date,
+  chosen: Map<string, Halves | null | undefined> = new Map(),
 ): Promise<void> {
   const { decision, reason = null, comment = null } = input;
   const status = DECISION_RESULT[decision];
   for (const day of days) {
+    const halfDays = decision === "accept" ? chosen.get(day.id) ?? day.suggested : null;
     await tx
-      .update(workdays).set({ status, version: day.version + 1 }).where(eq(workdays.id, day.id));
+      .update(workdays).set({ status, halfDays, version: day.version + 1 }).where(eq(workdays.id, day.id));
     await tx
       .insert(reviews).values({ workdayId: day.id, supervisorId, decision, reason, comment, createdAt: now });
     await logAudit(tx, {
       actorId: supervisorId, action: `workday.${decision}`, entity: "workday", entityId: day.id,
-      before: { status: day.status }, after: { status, reason, comment },
+      before: { status: day.status }, after: { status, reason, comment, ...(decision === "accept" && { halfDays, suggested: day.suggested }) },
     });
   }
 }
@@ -294,7 +313,7 @@ const decisionInput = z.object({
 export async function decide(
   supervisorId: string,
   internId: string,
-  refs: DayRef[],
+  refs: DayChoice[],
   input: { decision: Decision; reason?: Reason; comment?: string },
   now = new Date(),
 ): Promise<void> {
@@ -308,13 +327,13 @@ export async function decide(
 
   await db.transaction(async (tx) => {
     await assertAssigned(tx, supervisorId, internId);
-    const { versions, days } = await lockDays(tx, internId, refs, now);
+    const { versions, chosen, days } = await lockDays(tx, internId, refs, now);
     if (!versions.size) throw new UserError("Elige al menos un día.");
     if (days.length !== versions.size || days.some((day) => versions.get(day.id) !== day.version))
       throw new UserError(CHANGED);
     if (days.some(awaitsCorrection)) throw new UserError("Resuelve primero la corrección de ese día.");
     if (!days.every((day) => allowedDecisions(day.status, { hasMarks: day.marks.length > 0 }).includes(decision)))
       throw new UserError("Esa opción no corresponde a todos los días elegidos.");
-    await record(tx, supervisorId, days, { decision, reason, comment }, now);
+    await record(tx, supervisorId, days, { decision, reason, comment }, now, chosen);
   });
 }

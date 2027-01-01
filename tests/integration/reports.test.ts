@@ -111,7 +111,7 @@ describe("cuentas", () => {
     expect(row).toMatchObject({ areaName: "Sistemas", active: true, reviewedThrough: "2027-01-07" });
     expect(row.totals).toEqual({
       attended: 3, absent: 1, justified: 1, unrecorded: 0, lateDays: 1, lateMinutes: 20,
-      acceptedMinutes: 463, openMinutes: 225, differenceMinutes: -257, openDays: 1,
+      acceptedMinutes: 463, openMinutes: 225, differenceMinutes: -257, openDays: 1, halfDays: 2, fullDays: 0,
     });
     expect(row.totals).toEqual(totalsOf(row.days));
     const detail = (await getInternDays(admin, ana, january, monday))!;

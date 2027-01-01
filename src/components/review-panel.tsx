@@ -10,6 +10,7 @@ import {
   allowedDecisions, awaitsCorrection, canAcceptAll, DECISION_LABELS, isClosed, REASON_LABELS, REASONS,
   REVIEW_LABELS, type Decision, type Reason,
 } from "@/lib/day";
+import { describeHalves, HALVES, SHIFT_LABELS, type Halves } from "@/lib/shift";
 import { monthName } from "@/lib/month";
 import { formatDay } from "@/lib/time";
 import type { ActionResult } from "@/server/action";
@@ -36,6 +37,8 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
   month?: string;
 }) {
   const [chosen, setChosen] = useState<Set<string>>(new Set());
+  /** Jornada elegida para un día, cuando no es la sugerida o se pidió cambiarla. */
+  const [shifts, setShifts] = useState<Map<string, Halves>>(new Map());
   const [draft, setDraft] = useState<Draft | null>(null);
   const [message, setMessage] = useState<string>();
   const [error, setError] = useState<string>();
@@ -44,7 +47,10 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
 
   // Un día que cambió deja de estar elegido: su versión ya es otra.
   const selected = days.filter((day) => chosen.has(keyOf(day)));
-  const clear = days.filter(canAcceptAll);
+  /** Un día normal al que se le cambia la jornada se decide aparte. */
+  const isClear = (day: ReviewDay) => canAcceptAll(day) && !shifts.has(keyOf(day));
+  const clear = days.filter(isClear);
+  const shiftOf = (day: ReviewDay) => shifts.get(keyOf(day)) ?? day.suggested;
   const common = selected.length
     ? choices(selected[0]).filter((decision) => selected.every((day) => choices(day).includes(decision)))
     : [];
@@ -68,6 +74,7 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
       setError(outcome.error);
       setDraft(null);
       setChosen(new Set());
+      setShifts(new Map());
       // El botón que se tocó ya no está: sin esto el foco se pierde.
       heading.current?.focus();
     });
@@ -75,7 +82,9 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
 
   const choose = (targets: ReviewDay[], decision: Decision, input: { reason?: Reason; comment?: string } = {}) =>
     send(
-      () => decideAction(internId, targets.map(({ id, version }) => ({ id, version })), { decision, ...input }),
+      () => decideAction(internId, targets.map((day) => ({
+        id: day.id, version: day.version, ...(decision === "accept" && { halfDays: shiftOf(day) }),
+      })), { decision, ...input }),
       () => ({ message: DONE[decision] }),
     );
 
@@ -129,8 +138,8 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
       {draft?.kind === "accept-all" && clear.length > 0 && (
         <div className="grid gap-3 rounded-lg bg-secondary px-5 py-4">
           <p className="text-lg">{clear.length === 1 ? "Se aceptará 1 día." : `Se aceptarán ${clear.length} días.`}</p>
-          {days.some((day) => !isClosed(day.status) && !canAcceptAll(day)) && (
-            <p className="text-muted-foreground">Los días sin registro, sin salida o con preguntas quedan para decidir aparte.</p>
+          {days.some((day) => !isClosed(day.status) && !isClear(day)) && (
+            <p className="text-muted-foreground">Los días distintos a su horario, sin registro, sin salida o con preguntas quedan para decidir aparte.</p>
           )}
           <div className="flex flex-wrap gap-3">
             <Button className="h-11 px-5" disabled={pending} onClick={acceptClear}>
@@ -181,8 +190,22 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
                       )}
                     </div>
                     <DayFacts day={day} />
+                    {day.halfDays && <p className="text-muted-foreground">Suma {describeHalves(day.halfDays)}.</p>}
                     <LastReview day={day} />
                     <PendingCorrection day={day} title="Pide corregir este día" />
+                    {options.includes("accept") && day.suggested && (isClear(day) ? (
+                      <p className="flex flex-wrap items-center gap-x-3 text-muted-foreground">
+                        Suma {describeHalves(day.suggested)}.
+                        <button type="button" disabled={pending} aria-label={`Cambiar la jornada, ${name}`}
+                          className="-m-2 rounded p-2 font-semibold text-primary underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                          onClick={() => setShifts(new Map(shifts).set(keyOf(day), day.suggested!))}>
+                          Cambiar
+                        </button>
+                      </p>
+                    ) : (
+                      <ShiftPicker name={name} day={day} value={shiftOf(day)!} disabled={pending}
+                        onChange={(halves) => setShifts(new Map(shifts).set(keyOf(day), halves))} />
+                    ))}
                     {draft && day === commenting ? (
                       <CommentForm
                         label={draft.kind === "reopen" ? "¿Por qué lo reabres?" : "Comentario (opcional)"}
@@ -207,7 +230,7 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
                           </>
                         )}
                         {/* Un día claro se cierra con "Aceptar todo" o eligiéndolo: sin botones repetidos. */}
-                        {!canAcceptAll(day) && options.map((decision) => (
+                        {!isClear(day) && options.map((decision) => (
                           <Button key={decision} variant="outline" className="h-11 px-4" disabled={pending}
                             aria-label={`${DECISION_LABELS[decision]}, ${name}`} onClick={() => start(day, decision)}>
                             {DECISION_LABELS[decision]}
@@ -265,6 +288,33 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
         </div>
       )}
     </section>
+  );
+}
+
+/** Cuánto suma un día en la planilla. Viene marcada la sugerencia. */
+function ShiftPicker({ name, day, value, disabled, onChange }: {
+  name: string;
+  day: ReviewDay;
+  value: Halves;
+  disabled: boolean;
+  onChange: (halves: Halves) => void;
+}) {
+  return (
+    <fieldset disabled={disabled} className="grid gap-2">
+      <legend className="sr-only">Cuánto suma el {name}</legend>
+      <p className="text-muted-foreground">
+        {!day.complete ? "Falta la salida." : day.usual ? "Como su horario." : "Distinto a su horario."} Sugerencia: {describeHalves(day.suggested!)}.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {HALVES.map((halves) => (
+          <label key={halves} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-4 has-checked:border-primary has-checked:bg-secondary has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
+            <input type="radio" name={`jornada-${day.id}`} checked={value === halves} className="size-4 accent-primary"
+              onChange={() => onChange(halves)} />
+            {SHIFT_LABELS[halves]}
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

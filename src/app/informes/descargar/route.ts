@@ -8,7 +8,7 @@ const FORMATS = {
   pdf: "application/pdf",
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 };
-const isFormat = (value: unknown): value is keyof typeof FORMATS => typeof value === "string" && value in FORMATS;
+const isFormat = (value: unknown): value is keyof typeof FORMATS => typeof value === "string" && Object.hasOwn(FORMATS, value);
 
 /** El mismo informe de la pantalla, en un archivo que se genera al pedirlo y no se guarda. */
 export async function GET(request: Request) {

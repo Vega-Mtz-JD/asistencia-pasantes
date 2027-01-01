@@ -63,6 +63,38 @@ test("acepta todo lo que está claro y deja a la vista lo que no", async ({ page
   expect(saved.map((day) => day.status).sort()).toEqual(["absent", "accepted", "accepted", "accepted", "accepted"]);
 });
 
+test("confirma cuánto suma un día distinto y cambia uno normal; el pasante lo ve", async ({ page }) => {
+  const { ana, eva } = await setup();
+  await seedDay(ana.userId, date(9), ["08:00", "12:00", "14:00", "17:10"]);
+  await enter(page, eva);
+  await page.goto(`/revision/${ana.userId}`);
+  const pick = (day: number, name: string) => row(page, day).getByRole("radio", { name });
+  await expect(row(page, 9)).toContainText("Distinto a su horario. Sugerencia: día completo.");
+  await expect(pick(9, "Día completo")).toBeChecked();
+  await expect(row(page, 4)).toContainText("Suma medio día.");
+  await expect(row(page, 4).getByRole("radio")).toHaveCount(0);
+  await expect(row(page, 8)).toContainText("Falta la salida. Sugerencia: medio día.");
+  await expectNoSidewaysScroll(page);
+
+  await button(page, `Cambiar la jornada, ${formatDay(date(4))}`).click();
+  await pick(4, "Día y medio").check();
+  await button(page, "Aceptar todo").click();
+  await expect(main(page).getByText("Se aceptarán 2 días.")).toBeVisible();
+  await button(page, "Cancelar").click();
+  await button(page, `Aceptar, ${formatDay(date(4))}`).click();
+  await expect(row(page, 4)).toHaveCount(0);
+  await button(page, `Aceptar, ${formatDay(date(9))}`).click();
+  await expect(row(page, 9)).toHaveCount(0);
+  const saved = await db.select().from(workdays);
+  expect(saved.filter((day) => day.status === "accepted").map((day) => [day.date, day.halfDays]).sort())
+    .toEqual([[date(4), 3], [date(9), 2]]);
+
+  await page.context().clearCookies();
+  await enter(page, ana);
+  await page.goto(`/asistencia?mes=${pastMonth}`);
+  await expect(main(page).getByRole("listitem").filter({ hasText: formatDay(date(9)) })).toContainText("Aceptado. Suma día completo");
+});
+
 test("observa varios días con un motivo", async ({ page }) => {
   const { ana, eva } = await setup();
   await enter(page, eva);

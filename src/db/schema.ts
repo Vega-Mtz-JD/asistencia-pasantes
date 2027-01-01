@@ -7,6 +7,7 @@ import type { Proposed } from "@/lib/correction";
 import { CORRECTION_STATUSES, DECISIONS, REASONS, REVIEW_STATUSES, type DaySchedule } from "@/lib/day";
 import { LOCATION_RESULTS } from "@/lib/location";
 import { ROLES } from "@/lib/roles";
+import type { Halves } from "@/lib/shift";
 import { MARK_KINDS } from "@/lib/workday";
 
 const id = () => text("id").primaryKey().$defaultFn(() => crypto.randomUUID());
@@ -152,7 +153,12 @@ export const workdays = pgTable("workdays", {
   version: integer("version").notNull().default(1),
   /** Horario que regía ese día, o nulo si no se lo esperaba. */
   schedule: jsonb("schedule").$type<DaySchedule>(),
-}, (t) => [uniqueIndex("workday_intern_date").on(t.internId, t.date)]);
+  /** Medios días que suma en la planilla, según el supervisor que lo aceptó. */
+  halfDays: smallint("half_days").$type<Halves>(),
+}, (t) => [
+  uniqueIndex("workday_intern_date").on(t.internId, t.date),
+  check("workday_half_days", sql`${t.halfDays} between 1 and 3`),
+]);
 
 export const markKindEnum = pgEnum("mark_kind", MARK_KINDS);
 export const locationResultEnum = pgEnum("location_result", LOCATION_RESULTS);

@@ -31,7 +31,7 @@ En el celular se puede instalar desde el menú del navegador, con **Agregar a pa
 2. Un funcionario lo escanea con la cámara normal de su celular y toca **Verificar**. Queda unido a la última marca de hoy.
 3. Si quien escanea es su supervisor, ve además los días acumulados. También están en **Revisión**, sin escanear.
 
-**Aceptar todo** cierra los días con llegada y salida. Lo demás se decide aparte, uno por uno o eligiendo varios:
+**Aceptar todo** cierra los días con llegada y salida que coinciden con su horario. Lo demás se decide aparte, uno por uno o eligiendo varios:
 
 | Estado | Qué significa | Qué sigue |
 |---|---|---|
@@ -62,9 +62,10 @@ Cómo se cuenta:
 - **Sin registro no es una falta.** Solo es **No vino** si un supervisor cerró el día así.
 - **Atraso:** la primera llegada pasa la hora de entrada más la tolerancia. Los minutos se cuentan desde la hora de entrada.
 - **Diferencia:** horas hechas menos horas del horario, solo en días revisados. Un día justificado no debe horas.
+- **La planilla cuenta jornadas, no horas exactas:** medio día son 4 horas y día completo, 8. El sistema sugiere la más cercana a lo trabajado; si es distinta a su horario, el supervisor la confirma o la cambia.
 - Las horas aceptadas y las que faltan revisar van siempre separadas, y el día de hoy no entra.
 
-El PDF de un pasante trae sus días y un espacio para firma y sello. El Excel trae un resumen y una fila por día.
+El PDF de un pasante es una planilla de una hoja por mes, con el total al final y espacio para dos firmas. El Excel trae los mismos totales y una fila por día, con las horas exactas.
 
 ## Ejecutarlo
 

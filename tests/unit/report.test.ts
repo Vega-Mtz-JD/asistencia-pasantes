@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { ReviewStatus } from "@/lib/day";
 import { dayFigures, formatDifference, totalsOf, type ReportDay } from "@/lib/report";
+import type { Halves } from "@/lib/shift";
 import type { Segment } from "@/lib/workday";
 
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
@@ -24,23 +25,35 @@ const week = [
 describe("cuentas del informe", () => {
   test("cada día de una semana", () => {
     expect(week.map(dayFigures)).toEqual([
-      { kind: "attended", minutes: 243, expectedMinutes: 240, lateMinutes: 0, missingExit: false },
-      { kind: "attended", minutes: 220, expectedMinutes: 240, lateMinutes: 20, missingExit: false },
-      { kind: "absent", minutes: 0, expectedMinutes: 240, lateMinutes: 0, missingExit: false },
-      { kind: "justified", minutes: 0, expectedMinutes: 0, lateMinutes: 0, missingExit: false },
-      { kind: "attended", minutes: 225, expectedMinutes: 240, lateMinutes: 0, missingExit: false },
+      { kind: "attended", minutes: 243, expectedMinutes: 240, lateMinutes: 0, missingExit: false, halves: 1 },
+      { kind: "attended", minutes: 220, expectedMinutes: 240, lateMinutes: 20, missingExit: false, halves: 1 },
+      { kind: "absent", minutes: 0, expectedMinutes: 240, lateMinutes: 0, missingExit: false, halves: 0 },
+      { kind: "justified", minutes: 0, expectedMinutes: 0, lateMinutes: 0, missingExit: false, halves: 0 },
+      { kind: "attended", minutes: 225, expectedMinutes: 240, lateMinutes: 0, missingExit: false, halves: 0 },
     ]);
   });
 
   test("el total separa lo aceptado de lo que falta revisar", () => {
     expect(totalsOf(week)).toEqual({
       attended: 3, absent: 1, justified: 1, unrecorded: 0, lateDays: 1, lateMinutes: 20,
-      acceptedMinutes: 463, openMinutes: 225, differenceMinutes: -257, openDays: 1,
+      acceptedMinutes: 463, openMinutes: 225, differenceMinutes: -257, openDays: 1, halfDays: 2, fullDays: 0,
     });
     expect(totalsOf([])).toEqual({
       attended: 0, absent: 0, justified: 0, unrecorded: 0, lateDays: 0, lateMinutes: 0,
-      acceptedMinutes: 0, openMinutes: 0, differenceMinutes: 0, openDays: 0,
+      acceptedMinutes: 0, openMinutes: 0, differenceMinutes: 0, openDays: 0, halfDays: 0, fullDays: 0,
     });
+  });
+
+  test("la planilla suma lo que decidió el supervisor; si no lo guardó, la sugerencia; nunca lo abierto", () => {
+    const halves = (status: ReviewStatus, times: string[], halfDays: Halves | null = null) =>
+      dayFigures(day("2027-01-06", status, times, { halfDays })).halves;
+    expect(halves("accepted", ["08:00-12:00"], 2)).toBe(2);
+    expect(halves("accepted", ["08:00-12:00", "14:00-18:00"])).toBe(2);
+    expect(halves("accepted", ["08:00-"])).toBe(1);
+    expect(halves("pending", ["08:00-12:00"])).toBe(0);
+    expect(halves("absent", ["08:00-12:00"])).toBe(0);
+    const days = ([1, 1, 2, 3] as const).map((halfDays) => day("2027-01-06", "accepted", ["08:00-12:00"], { halfDays }));
+    expect(totalsOf(days)).toMatchObject({ halfDays: 3, fullDays: 2 });
   });
 
   test.each(["pending", "observed", "answered"] as const)("sin marcas y %s no es una falta", (status) => {
