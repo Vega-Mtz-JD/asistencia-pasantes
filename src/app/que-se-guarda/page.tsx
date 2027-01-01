@@ -34,7 +34,7 @@ const SECTIONS: { title: string; items: string[] }[] = [
     title: "Quién lo ve",
     items: [
       "Tú ves tus días, tus horas y lo que decidió tu supervisor.",
-      "Tus supervisores y observadores asignados ven tus días, lo que escribiste y tus informes.",
+      "Tus supervisores y observadores asignados ven tus horas, si marcaste en la oficina o lejos, quién te verificó, lo que escribiste y tus informes.",
       "Quien administra el sistema ve a todos y cuida las copias de seguridad.",
       "Un funcionario que escanea tu QR ve solo tu nombre, tu área y tu última marca del día.",
     ],
@@ -44,6 +44,7 @@ const SECTIONS: { title: string; items: string[] }[] = [
     items: [
       "Sirve para llevar tu asistencia y preparar la planilla.",
       "Las marcas no se borran ni se editan: si algo está mal, se corrige y queda anotado.",
+      "Los datos están en un servidor de internet. La institución puede decirte cuál.",
       "El sistema no borra nada solo. La institución decide hasta cuándo se conserva.",
       "Si no quieres compartir tu ubicación, puedes marcar igual.",
     ],

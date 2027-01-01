@@ -1,24 +1,22 @@
-import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { setTimeout as sleep } from "node:timers/promises";
-import { askHidden, finished, gpg, main, output, Problem, requireTools, start } from "./terminal.mts";
-
-const COUNTS = `select (select count(*) from interns), (select count(*) from workdays), (select count(*) from marks),
-  coalesce((select to_char(max(marked_at) at time zone 'America/La_Paz', 'YYYY-MM-DD HH24:MI') from marks), 'ninguna')`;
-const count = (value: string, one: string, many: string) => `${value} ${value === "1" ? one : many}`;
+import { parseArgs } from "node:util";
+import {
+  askHidden, containerName, COUNTS, describeCounts, finished, gpg, main, output, Problem, removeContainer, requireTools, start,
+} from "./terminal.mts";
 
 /** Restaura la copia en una base vacía que vive solo en memoria, sin red, y desaparece al terminar. */
 await main(async () => {
-  const [path] = process.argv.slice(2);
+  const [path] = parseArgs({ allowPositionals: true }).positionals;
   if (!path) throw new Problem("Uso: npm run copia:probar -- archivo.dump.gpg");
   const file = resolve(path);
   if (!existsSync(file)) throw new Problem("No existe ese archivo.");
   await requireTools();
   const password = await askHidden("Contraseña de la copia (no se muestra): ");
 
-  const name = `asistencia-copia-${randomBytes(4).toString("hex")}`;
+  const name = containerName("probando");
   console.log("Restaurando en una base temporal…");
   try {
     const started = await output("docker", [
@@ -44,10 +42,9 @@ await main(async () => {
 
     const row = await output("docker", ["exec", name, "psql", "-U", "postgres", "-At", "-c", COUNTS]);
     if (row === null) throw new Problem("La copia se restauró, pero no tiene las tablas del sistema.");
-    const [interns, days, marks, last] = row.split("|");
-    console.log(`La copia sirve: ${count(interns, "pasante", "pasantes")}, ${count(days, "día", "días")} y ${count(marks, "marca", "marcas")}.`);
-    console.log(`Última marca: ${last}. Compárala con lo que muestra el sistema.`);
+    console.log(`La copia sirve: ${describeCounts(row)}`);
+    console.log("Compárala con lo que muestra el sistema.");
   } finally {
-    await output("docker", ["rm", "--force", name]);
+    await removeContainer(name);
   }
 });

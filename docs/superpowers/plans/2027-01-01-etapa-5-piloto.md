@@ -41,28 +41,29 @@ Sin los tres no se cargan datos reales.
 
 **Interfaz:** `seenNotice(userId: string, now?: Date): Promise<void>`; repetirla conserva la primera fecha.
 
-- [ ] Página pública `/que-se-guarda`, enlazada desde el ingreso y el inicio. Dice qué se guarda (hora, distancia redondeada, número al azar del navegador, lo que escribe), qué no (coordenadas, fotos, modelo del celular), quién lo ve, para qué, y a quién preguntar.
-- [ ] La primera vez, el pasante ve arriba de su inicio un resumen de tres líneas, **Leer todo** y **Entendido**. Puede marcar sin tocarlo.
-- [ ] Pruebas: aparece una vez, no impide marcar, no vuelve tras **Entendido**, y otra persona no puede darlo por leído.
+- [x] Página pública `/que-se-guarda`, enlazada desde el ingreso y el inicio. Dice qué se guarda (hora, distancia redondeada, número al azar del navegador, lo que escribe), qué no (coordenadas, fotos, modelo del celular), quién lo ve, para qué, y a quién preguntar.
+- [x] La primera vez, el pasante ve arriba de su inicio un resumen de tres líneas, **Leer todo** y **Entendido**. Puede marcar sin tocarlo.
+- [x] Pruebas: aparece una vez, no impide marcar, no vuelve tras **Entendido**, y otra persona no puede darlo por leído.
 
 ### Tarea 2: pendientes que molestarían en el uso diario
 
-- [ ] **Retirar una corrección:** el pasante puede retirar la que pidió mientras nadie la resolvió, y pedir otra. `withdrawCorrection(internId, correctionId, now?)`. Queda guardada como retirada. Prueba: retirar y aceptar a la vez deja un solo resultado.
-- [ ] **Asignación quitada:** si a un supervisor le quitan un pasante mientras lo revisa, lee "Este pasante ya no está asignado a ti" y vuelve a su lista.
-- [ ] **Sin activos:** con todos sus asignados inactivos, el inicio ya no dice que no tiene asignados.
-- [ ] **Celular compartido:** con varias personas y días, el aviso separa cuántos días fue con cada una.
-- [ ] **Revisado hasta** también en el informe de una persona.
-- [ ] **Teclado:** al abrir o cerrar un formulario, el foco queda en un lugar útil.
+- [x] **Retirar una corrección:** el pasante puede retirar la que pidió mientras nadie la resolvió, y pedir otra. `withdrawCorrection(internId, correctionId, now?)`. Queda guardada como retirada. Prueba: retirar y aceptar a la vez deja un solo resultado.
+- [x] **Asignación quitada:** si a un supervisor le quitan un pasante mientras lo revisa, lee "Este pasante ya no está asignado a ti" y vuelve a su lista.
+- [x] **Sin activos:** con todos sus asignados inactivos, el inicio ya no dice que no tiene asignados.
+- [x] **Celular compartido:** con varias personas y días, el aviso separa cuántos días fue con cada una.
+- [x] **Revisado hasta** también en el informe de una persona.
+- [x] **Teclado:** al abrir o cerrar un formulario, el foco queda en un lugar útil.
 
 ### Tarea 3: copias que se pueden restaurar
 
 El plan gratuito de Neon solo permite volver atrás unas 6 horas: la copia propia es indispensable.
 
-**Archivos:** `scripts/copia.sh`, `scripts/copia-probar.sh`, `docs/despliegue.md`, `.gitignore`.
+**Archivos:** `scripts/copia.mts`, `scripts/copia-probar.mts`, `scripts/copia-restaurar.mts`, `docs/despliegue.md`, `.gitignore`.
 
-- [ ] `npm run copia`: pide la conexión sin mostrarla, usa `pg_dump` 17 desde Docker y guarda un archivo cifrado con contraseña fuera del repositorio. Nunca deja una copia sin cifrar.
-- [ ] `npm run copia:probar archivo`: restaura en una base temporal local, cuenta pasantes, días y marcas, y borra solo esa base.
-- [ ] Prueba con datos inventados: copiar, restaurar, mismos números. Un archivo dañado o una contraseña equivocada lo dicen y terminan con error.
+- [x] `npm run copia`: pide la conexión sin mostrarla, usa `pg_dump` 17 desde Docker y guarda un archivo cifrado con contraseña fuera del repositorio. Nunca deja una copia sin cifrar.
+- [x] `npm run copia:probar archivo`: restaura en una base temporal local, cuenta pasantes, días y marcas, y borra solo esa base.
+- [x] `npm run copia:restaurar archivo`: recupera la copia en una base vacía; se niega si ya tiene tablas.
+- [x] Prueba con datos inventados: copiar, restaurar, mismos números. Un archivo dañado o una contraseña equivocada lo dicen y terminan con error.
 
 ### Tarea 4: resumen del piloto
 
@@ -70,16 +71,16 @@ El plan gratuito de Neon solo permite volver atrás unas 6 horas: la copia propi
 
 **Interfaz:** `pilotSummary(range: { from: string; to: string }, now?: Date): Promise<Summary>`.
 
-- [ ] `npm run piloto -- 2027-01-11 2027-01-22` muestra, **sin nombres**: días esperados, días con llegada y salida sin corregir, correcciones, días con verificación, marcas en oficina, lejos o sin ubicación, y cuántos días tardó la revisión (mediana).
-- [ ] Pruebas con una semana conocida, feriados y un rango vacío.
+- [x] `npm run piloto -- 2027-01-11 2027-01-22` muestra, **sin nombres**: días esperados, días con llegada y salida sin corregir, correcciones, días con verificación, marcas en oficina, lejos o sin ubicación, y cuántos días tardó la revisión (mediana).
+- [x] Pruebas con una semana conocida, feriados y un rango vacío.
 
 ### Tarea 5: hojas para entregar
 
 **Archivos:** `docs/piloto/{pasante,funcionario,supervisor,responsable}.md` y `docs/piloto/comparacion.md`.
 
-- [ ] Una hoja por rol, de un minuto de lectura y con capturas de datos inventados: entrar, lo que le toca hacer, qué pasa si se olvida, y a quién avisar.
-- [ ] La del responsable incluye la lista de la Parte B y qué hacer si la página no responde: seguir con WhatsApp y corregir después.
-- [ ] La de comparación es una tabla vacía para anotar lo que diga WhatsApp y lo que diga el sistema.
+- [x] Una hoja por rol, de un minuto de lectura y con capturas de datos inventados: entrar, lo que le toca hacer, qué pasa si se olvida, y a quién avisar.
+- [x] La del responsable incluye la lista de la Parte B y qué hacer si la página no responde: seguir con WhatsApp y corregir después.
+- [x] La de comparación es una tabla vacía para anotar lo que diga WhatsApp y lo que diga el sistema.
 
 ### Cierre de la Parte A
 

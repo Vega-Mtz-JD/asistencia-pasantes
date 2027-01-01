@@ -35,14 +35,16 @@
 ## Si la página no responde
 
 1. Avisa: «hoy solo WhatsApp». Nadie pierde su día.
-2. Abre `/api/salud`. Si no dice `{"ok":true}`, mira el panel de Vercel y el de Neon.
+2. Abre `/api/salud`. Si no dice `{"ok":true}`, mira el panel de Vercel. Si lo dice y aun así no funciona, mira el de Neon: esa página no comprueba la base.
 3. Cuando vuelva, los pasantes piden la corrección de ese día.
 
 **Detén el piloto** si alguien ve datos de otra persona o se pierden marcas. Anota la hora y no borres nada.
 
 Si alguien quiere retirarse, desactiva su cuenta. No hace falta que explique por qué.
 
-## Último día
+## El día después de terminar
+
+El resumen llega hasta ayer, por eso se pide al día siguiente.
 
 ```bash
 npm run piloto -- 2027-01-11 2027-01-22 --publicado

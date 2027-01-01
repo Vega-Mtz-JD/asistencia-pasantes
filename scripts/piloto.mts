@@ -18,5 +18,8 @@ await main(async () => {
   // Después de elegir la base.
   const { describePilot, pilotSummary } = await import("@/server/pilot");
   console.log(`Del ${formatDay(range.from)} al ${formatDay(range.to)}${values.publicado ? "" : ", en la base de tu computadora"}\n`);
-  console.log(describePilot(await pilotSummary(range)));
+  const summary = await pilotSummary(range).catch(() => {
+    throw new Problem("No se pudo leer la base. Revisa la conexión y tu internet.");
+  });
+  console.log(describePilot(summary));
 });

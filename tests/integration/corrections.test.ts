@@ -274,5 +274,6 @@ describe("retirar una corrección", () => {
     await ask(10, full);
     await withdrawCorrection(ana, (await day(10)).correction!.id, monday);
     expect(await day(10)).toBeUndefined();
+    expect((await getMonth(ana, "2027-01", monday))?.days.map((d) => d.date)).not.toContain("2027-01-10");
   });
 });

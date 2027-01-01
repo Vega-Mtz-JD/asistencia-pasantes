@@ -240,7 +240,7 @@ export async function getMonth(
   const days = monthDays({
     month, today: laPazDate(now), from, to: intern.endDate ?? null,
     expected: new Set(saved.filter((day) => day.schedule).map((day) => day.date)),
-    asked: new Set(saved.filter((day) => day.correction).map((day) => day.date)),
+    asked: new Set(saved.filter((day) => day.correction && day.correction !== "withdrawn").map((day) => day.date)),
     reviews: new Map(saved.map((day) => [day.date, day.status])),
     holidays: new Map(free.map(({ date, name }) => [date, name])), marks: byDate,
   }).map((day) => ({

@@ -13,8 +13,8 @@ export function NoticeCard() {
     <section aria-labelledby="aviso" className="grid max-w-xl gap-2 rounded-2xl bg-[#101a4a]/90 px-5 py-4">
       <h2 id="aviso" className="font-semibold">Qué se guarda y quién lo ve</h2>
       <p className="text-sm">
-        Tus horas y a qué distancia de la oficina marcaste, no el punto exacto.
-        Lo ven tus supervisores y quien administra el sistema.
+        Tus horas y si marcaste en la oficina o lejos, no el punto exacto.
+        Lo ven tus supervisores, tus observadores y quien administra.
       </p>
       <div className="flex flex-wrap items-center gap-x-5">
         <button type="button" disabled={pending}

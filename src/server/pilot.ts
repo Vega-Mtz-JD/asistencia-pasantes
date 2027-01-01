@@ -5,7 +5,6 @@ import { isClosed } from "@/lib/day";
 import type { LocationResult } from "@/lib/location";
 import { dayFigures } from "@/lib/report";
 import { laPazDate } from "@/lib/time";
-import { isValid } from "./attendance";
 import { readDays, type Range } from "./reports";
 import { ensureAll } from "./workdays";
 
@@ -55,13 +54,13 @@ export async function pilotSummary(range: Range, now = new Date()): Promise<Pilo
   if (!all.length) return summary;
 
   const ids = all.map((day) => day.id);
+  // Las verificaciones y ubicaciones incluyen marcas que después se corrigieron: ocurrieron igual.
   const [asked, seen, made, decided] = await Promise.all([
     db.selectDistinct({ id: corrections.workdayId }).from(corrections)
       .where(and(inArray(corrections.workdayId, ids), inArray(corrections.status, ["accepted", "pending"]))),
     db.selectDistinct({ id: marks.workdayId }).from(verifications)
       .innerJoin(marks, eq(marks.id, verifications.markId))
-      .where(and(inArray(marks.workdayId, ids), isValid)),
-    // También las que después se corrigieron: interesa cómo salió la ubicación.
+      .where(inArray(marks.workdayId, ids)),
     db.select({ location: marks.location, total: sql<number>`count(*)::int` }).from(marks)
       .where(and(inArray(marks.workdayId, ids), isNull(marks.correctionId)))
       .groupBy(marks.location),

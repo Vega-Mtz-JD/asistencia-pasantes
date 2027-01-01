@@ -78,11 +78,13 @@ La restaura en una base temporal que se borra sola y dice cuántos pasantes, dí
 - Nunca la subas a GitHub ni la mandes por WhatsApp: tiene datos personales.
 - No incluye las sesiones abiertas: después de restaurar, cada persona vuelve a ingresar.
 
-Para recuperar el sistema, restaura en una base nueva y **vacía**, y después apunta ahí las variables y vuelve a publicar:
+Para recuperar el sistema, crea en Neon una base nueva y **vacía**, y restaura ahí:
 
 ```bash
-gpg --decrypt asistencia-2027-01-15-173005.dump.gpg | pg_restore --no-owner --no-privileges --dbname="conexión de la base vacía"
+npm run copia:restaurar -- ~/copias-asistencia/asistencia-2027-01-15-173005.dump.gpg
 ```
+
+Pide la conexión directa y la contraseña sin mostrarlas, y se niega si la base ya tiene tablas. Después cambia las variables en Vercel por las de la base nueva y vuelve a publicar.
 
 ## Alternativa: Render
 

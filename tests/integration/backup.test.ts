@@ -1,7 +1,10 @@
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { mkdtemp, readdir, readFile, rm, stat, truncate } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { promisify } from "node:util";
+import { sql } from "drizzle-orm";
+import { Client } from "pg";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { db } from "@/db";
 import { marks } from "@/db/schema";
@@ -86,6 +89,62 @@ test.each([
   expect(output).not.toContain("secreta");
   expect(await readdir(folder)).toEqual([]);
 }, 60_000);
+
+test("Docker no guarda en disco lo que se copia", async () => {
+  await seed();
+  // Un candado demora la copia lo suficiente para mirar el contenedor.
+  const held = new Client({ connectionString: url() });
+  await held.connect();
+  await held.query("begin; lock table marks in access exclusive mode");
+  const copying = copy();
+  const docker = async (...args: string[]) => (await promisify(execFile)("docker", args)).stdout.trim();
+  try {
+    await expect.poll(() => docker("ps", "--quiet", "--filter", "name=asistencia-copiando"), { timeout: 20_000 }).not.toBe("");
+    const id = await docker("ps", "--quiet", "--filter", "name=asistencia-copiando");
+    expect(await docker("inspect", "--format", "{{.HostConfig.LogConfig.Type}}", id)).toBe("none");
+  } finally {
+    await held.end();
+  }
+  expect((await copying).code).toBe(0);
+}, 60_000);
+
+test("restaura en una base vacía, y nunca encima de otra con datos", async () => {
+  await seed();
+  expect((await copy()).code).toBe(0);
+  const file = join(folder, (await readdir(folder))[0]);
+  const full = await run("copia-restaurar.mts", [file], [url(), PASSWORD]);
+  expect(full.code).toBe(1);
+  expect(full.output).toContain("no está vacía");
+
+  const name = `${new URL(url()).pathname.slice(1).replace(/_test$/, "")}_vacia_test`;
+  const target = Object.assign(new URL(url()), { pathname: `/${name}` }).href;
+  await db.execute(sql.raw(`drop database if exists ${name}`));
+  await db.execute(sql.raw(`create database ${name}`));
+  try {
+    const wrong = await run("copia-restaurar.mts", [file], [target, "otra clave cualquiera"]);
+    expect(wrong.output).toContain("No se pudo abrir la copia");
+    const good = await run("copia-restaurar.mts", [file], [target, PASSWORD]);
+    expect(good.code, good.output).toBe(0);
+    expect(good.output).toContain("1 pasante, 1 día y 2 marcas");
+  } finally {
+    await db.execute(sql.raw(`drop database ${name}`));
+  }
+}, 90_000);
+
+test.each(["copia.mts", "copia-probar.mts", "copia-restaurar.mts", "piloto.mts"])(
+  "%s no repite una conexión escrita como argumento", async (script) => {
+    const { code, output } = await run(script, ["--conexion=postgres://u:secreta@x/y"], []);
+    expect(code).toBe(1);
+    expect(output).not.toContain("secreta");
+  });
+
+test("el resumen de una base que no responde lo dice en una línea", async () => {
+  const { code, output } = await run("piloto.mts", ["2026-12-01", "2026-12-31", "--publicado"],
+    ["postgres://u:secreta@127.0.0.1:1/x"]);
+  expect(code).toBe(1);
+  expect(output).toContain("No se pudo leer la base");
+  expect(output).not.toMatch(/secreta|at .*\.ts/);
+});
 
 test("no guarda copias dentro del proyecto", async () => {
   const { code, output } = await run("copia.mts", ["--carpeta", "docs"], []);

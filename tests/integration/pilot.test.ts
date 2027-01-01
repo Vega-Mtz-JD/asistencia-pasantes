@@ -46,7 +46,8 @@ test("una semana conocida", async () => {
   await send(4, "in", "08:00", HERE);
   await verify(luis, ana, on(4, "08:05"));
   await send(4, "out", "12:00", { ...HERE, latitude: -16.6 });
-  await send(5, "in", "08:00", null);
+  await send(5, "in", "08:10", null);
+  await verify(luis, ana, on(5, "08:15"));
   // 6: feriado. 7: sin registro, que resultó justificado. 8: sin registro y nadie lo decidió.
   await saveHoliday(admin, { date: "2027-01-06", name: "Feriado" });
   await withdrawCorrection(ana, await ask(4, on(5)), on(5));
@@ -57,7 +58,7 @@ test("una semana conocida", async () => {
 
   const summary = await pilotSummary(week, on(11));
   expect(summary).toEqual({
-    people: 1, days: 3, clean: 1, corrected: 1, incomplete: 1, verified: 1,
+    people: 1, days: 3, clean: 1, corrected: 1, incomplete: 1, verified: 2,
     marks: { office: 1, far: 1, imprecise: 0, none: 1, unknown: 0 },
     closed: 3, open: 1, medianReviewDays: 2,
   });
