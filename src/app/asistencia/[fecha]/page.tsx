@@ -1,0 +1,54 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { AppShell } from "@/components/app-shell";
+import { DayFacts, LastReview, PendingCorrection } from "@/components/day-facts";
+import { awaitsCorrection, isClosed, REVIEW_LABELS } from "@/lib/day";
+import { formatDay } from "@/lib/time";
+import { requireUser } from "@/server/guard";
+import { getOwnDay } from "@/server/review";
+import { DayActions } from "./day-actions";
+
+export const metadata: Metadata = { title: "Mi día" };
+
+export default async function DayPage({ params }: PageProps<"/asistencia/[fecha]">) {
+  const user = await requireUser("intern");
+  const { fecha } = await params;
+  const found = await getOwnDay(user.id, fecha);
+  if (!found) notFound();
+  const { day, isToday } = found;
+  const name = formatDay(fecha);
+  const closed = day !== null && isClosed(day.status);
+
+  return (
+    <AppShell user={user} title={name[0].toUpperCase() + name.slice(1)}>
+      <div className="grid max-w-2xl gap-6">
+        <Link href={`/asistencia?mes=${fecha.slice(0, 7)}`} className="justify-self-start font-semibold text-primary underline underline-offset-4">
+          Volver a mi asistencia
+        </Link>
+        {day ? (
+          <div className="grid gap-3">
+            {!isToday && <p className="font-medium">{REVIEW_LABELS[day.status]}</p>}
+            <DayFacts day={day} />
+            <LastReview day={day} />
+            <PendingCorrection day={day} title="Pediste corregir este día" />
+          </div>
+        ) : (
+          <p className="text-lg">Sin registro</p>
+        )}
+        {closed && (
+          <p className="text-muted-foreground">
+            Este día ya está cerrado. Si hay un error, pide a tu supervisor que lo reabra.
+          </p>
+        )}
+        {isToday && <p className="text-muted-foreground">Podrás corregir este día desde mañana.</p>}
+        <DayActions
+          date={fecha}
+          question={day?.status === "observed" ? { id: day.id, version: day.version } : null}
+          current={day?.segments.map(({ start, end }) => ({ start, end })) ?? []}
+          canCorrect={!isToday && !closed && !(day && awaitsCorrection(day))}
+        />
+      </div>
+    </AppShell>
+  );
+}

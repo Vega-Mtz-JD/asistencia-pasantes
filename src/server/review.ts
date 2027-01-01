@@ -114,6 +114,25 @@ export async function loadDays(from: Db | Tx, where: SQL | undefined): Promise<R
   });
 }
 
+/** Un día del propio pasante: null si la fecha no existe, no llega o es anterior a su cuenta. */
+export async function getOwnDay(
+  internId: string,
+  date: string,
+  now = new Date(),
+): Promise<{ day: ReviewDay | null; isToday: boolean } | null> {
+  const today = laPazDate(now);
+  if (!z.iso.date().safeParse(date).success || date > today) return null;
+  const [owner] = await db
+    .select({ createdAt: user.createdAt })
+    .from(interns)
+    .innerJoin(user, eq(user.id, interns.userId))
+    .where(eq(interns.userId, internId));
+  if (!owner || date < laPazDate(owner.createdAt)) return null;
+  await ensureWorkdays(internId, now);
+  const [day] = await loadDays(db, and(eq(workdays.internId, internId), eq(workdays.date, date)));
+  return { day: day ?? null, isToday: date === today };
+}
+
 /** Pasantes asignados y cuánto falta revisar de cada uno. Primero los que respondieron. */
 export async function listReviewable(
   supervisorId: string,

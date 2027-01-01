@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { currentMonth, shiftMonth } from "@/lib/month";
+import { cn } from "@/lib/utils";
 
-const style = buttonVariants({ variant: "outline", className: "h-11 px-4" });
+const style = cn(buttonVariants({ variant: "outline", className: "h-11 px-4" }));
 
 /** Mes anterior y siguiente. El actual es el último. */
 export function MonthNav({ path, month }: { path: string; month: string }) {

@@ -1,6 +1,6 @@
 import { laPazDate, laPazTime } from "@/lib/time";
 import { toSegments, type MarkKind } from "@/lib/workday";
-import { getToday, type MarkView } from "@/server/attendance";
+import { getQuestions, getToday, type MarkView } from "@/server/attendance";
 import { getOffice } from "@/server/office";
 
 /** Una marca lista para mostrar. */
@@ -19,11 +19,15 @@ export type HomeState = {
   minutes: number;
   description: string | null;
   asksLocation: boolean;
+  /** Días por los que preguntó su supervisor. */
+  questions: string[];
 };
 
 export async function loadHome(internId: string): Promise<HomeState | null> {
   const now = new Date();
-  const [today, office] = await Promise.all([getToday(internId, now), getOffice()]);
+  const [today, office, questions] = await Promise.all([
+    getToday(internId, now), getOffice(), getQuestions(internId),
+  ]);
   if (!today) return null;
   return {
     now: now.getTime(),
@@ -33,5 +37,6 @@ export async function loadHome(internId: string): Promise<HomeState | null> {
     minutes: toSegments(today.marks).reduce((sum, { minutes }) => sum + (minutes ?? 0), 0),
     description: today.description,
     asksLocation: office !== null,
+    questions,
   };
 }

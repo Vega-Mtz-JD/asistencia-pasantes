@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { acceptAllAction, decideAction, decideCorrectionAction } from "@/app/revision/actions";
-import { DayFacts } from "@/components/day-facts";
+import { DayFacts, LastReview, PendingCorrection } from "@/components/day-facts";
 import { FormError, SelectField, TextField } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import { attempt } from "@/hooks/use-form-action";
@@ -12,7 +12,6 @@ import {
 } from "@/lib/day";
 import { monthName } from "@/lib/month";
 import { formatDay } from "@/lib/time";
-import { describeSegment } from "@/lib/workday";
 import type { ActionResult } from "@/server/action";
 import type { ReviewDay } from "@/server/review";
 
@@ -180,14 +179,7 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
                     </div>
                     <DayFacts day={day} />
                     <LastReview day={day} />
-                    {correction && (
-                      <div className="grid gap-1 rounded-lg bg-secondary px-4 py-3">
-                        <p className="font-medium">Pide corregir este día</p>
-                        <p className="tabular-nums">Antes: {day.segments.map(describeSegment).join(", ") || "sin registro"}</p>
-                        <p className="tabular-nums">Después: {correction.proposed.map(describeSegment).join(", ") || "sin registro"}</p>
-                        <p className="break-words whitespace-pre-line">{correction.reason}</p>
-                      </div>
-                    )}
+                    <PendingCorrection day={day} title="Pide corregir este día" />
                     {draft && "id" in draft && draft.id === day.id ? (
                       <CommentForm
                         label={draft.kind === "reopen" ? "¿Por qué lo reabres?" : "Comentario (opcional)"}
@@ -270,35 +262,6 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
         </div>
       )}
     </section>
-  );
-}
-
-/** La última pregunta o decisión que dejó escrita un supervisor, y la respuesta. */
-function LastReview({ day }: { day: ReviewDay }) {
-  const review = day.lastReview;
-  const rejected = day.correction?.status === "rejected" ? day.correction : null;
-  return (
-    <>
-      {review && (review.reason || review.comment) && (
-        <div className="grid gap-1 border-l-2 pl-3">
-          <p className="break-words whitespace-pre-line">
-            <span className="text-muted-foreground">{review.by}: </span>
-            {[review.reason && review.reason !== "other" && REASON_LABELS[review.reason], review.comment]
-              .filter(Boolean).join(". ")}
-          </p>
-          {review.respondedAt && (
-            <p className="break-words whitespace-pre-line">
-              <span className="text-muted-foreground">Respuesta: </span>{review.response ?? "Es correcto."}
-            </p>
-          )}
-        </div>
-      )}
-      {rejected && (
-        <p className="break-words whitespace-pre-line text-muted-foreground">
-          Corrección rechazada{rejected.comment && `: ${rejected.comment}`}
-        </p>
-      )}
-    </>
   );
 }
 

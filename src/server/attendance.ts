@@ -9,7 +9,7 @@ import { UserError, violates } from "./errors";
 import { getOffice } from "./office";
 import { getIntern } from "./organization";
 import { isOfficeNetwork } from "./request-info";
-import { ensureWorkdays } from "./workdays";
+import { ensureWorkdays, hasPendingCorrection } from "./workdays";
 
 export type MarkView = Mark & {
   location: LocationResult | null;
@@ -153,6 +153,14 @@ export async function getToday(
   return { next: nextKind(today), marks: today, description: day?.description ?? null };
 }
 
+/** Días por los que preguntó un supervisor y siguen sin respuesta, del más antiguo al más nuevo. */
+export const getQuestions = async (internId: string): Promise<string[]> =>
+  (await db
+    .select({ date: workdays.date })
+    .from(workdays)
+    .where(and(eq(workdays.internId, internId), eq(workdays.status, "observed")))
+    .orderBy(asc(workdays.date))).map((day) => day.date);
+
 /** Guarda qué hizo hoy el pasante. Un texto vacío lo borra. */
 export async function setDescription(
   internId: string,
@@ -178,7 +186,12 @@ export async function getMonth(
   internId: string,
   month: string,
   now = new Date(),
-): Promise<{ days: (Day & { description: string | null })[]; minutes: number } | null> {
+): Promise<{
+  /** Desde cuándo tiene cuenta, AAAA-MM-DD. */
+  since: string;
+  days: (Day & { description: string | null; asks: boolean; corrected: boolean })[];
+  minutes: number;
+} | null> {
   const intern = await getIntern(internId);
   if (!intern) return null;
   await ensureWorkdays(internId, now);
@@ -197,11 +210,16 @@ export async function getMonth(
   const saved = await db
     .select({
       date: workdays.date, description: workdays.description, status: workdays.status,
-      schedule: workdays.schedule,
+      schedule: workdays.schedule, asks: hasPendingCorrection,
+      corrected: sql<boolean>`exists (
+        select 1 from corrections where corrections.workday_id = "workdays"."id" and corrections.status = 'accepted'
+      )`,
     })
     .from(workdays)
     .where(inMonth);
-  const notes = new Map(saved.map((day) => [day.date, day.description]));
+  const extras = new Map(
+    saved.map(({ date, description, asks, corrected }) => [date, { description, asks, corrected }]),
+  );
   const rows = await db
     .select({ date: workdays.date, kind: marks.kind, at: marks.markedAt })
     .from(marks)
@@ -215,9 +233,11 @@ export async function getMonth(
     .select().from(holidays).where(and(gte(holidays.date, first), lte(holidays.date, last)));
   const days = monthDays({
     month, today: laPazDate(now), from, to: intern.endDate ?? null,
-    expected: new Set(saved.filter((day) => day.schedule).map((day) => day.date)),
+    expected: new Set(saved.filter((day) => day.schedule || day.asks).map((day) => day.date)),
     reviews: new Map(saved.map((day) => [day.date, day.status])),
     holidays: new Map(free.map(({ date, name }) => [date, name])), marks: byDate,
-  }).map((day) => ({ ...day, description: notes.get(day.date) ?? null }));
-  return { days, minutes: days.reduce((sum, day) => sum + day.minutes, 0) };
+  }).map((day) => ({
+    ...day, ...(extras.get(day.date) ?? { description: null, asks: false, corrected: false }),
+  }));
+  return { since: created, days, minutes: days.reduce((sum, day) => sum + day.minutes, 0) };
 }

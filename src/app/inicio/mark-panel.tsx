@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { locate } from "@/lib/locate";
 import { describePlace } from "@/lib/location";
 import { newRequestId } from "@/lib/request-id";
-import { laPazDate, laPazTime } from "@/lib/time";
+import { formatDay, laPazDate, laPazTime } from "@/lib/time";
 import { formatDuration, KIND_LABELS, type MarkKind } from "@/lib/workday";
 import type { ActionResult } from "@/server/action";
 import { DescriptionForm } from "./description-form";
@@ -157,6 +157,19 @@ export function MarkPanel({ initial }: { initial: HomeState }) {
         </div>
         {error && <p role="alert" className="rounded-2xl bg-[#101a4a]/90 px-5 py-4">{error}</p>}
       </div>
+
+      {home.questions.length > 0 && (
+        <ul aria-label="Preguntas de tu supervisor" className="grid max-w-xl gap-2">
+          {home.questions.slice(0, 3).map((date) => (
+            <li key={date}>
+              <Link href={`/asistencia/${date}`}
+                className="block rounded-2xl bg-[#101a4a]/90 px-5 py-4 underline decoration-[#ffd68a] underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-[#ffd68a]">
+                Tu supervisor tiene una pregunta sobre el {formatDay(date)}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {(home.marks.length > 0 || home.asksLocation) && (
         <section aria-label="Hoy" className="grid max-w-xl gap-5 rounded-3xl bg-[#101a4a]/90 p-5 sm:p-7">
