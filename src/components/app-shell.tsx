@@ -7,17 +7,19 @@ import { laPazHour } from "@/lib/time";
 import type { SessionUser } from "@/server/guard";
 
 const HOME = { href: "/inicio", label: "Inicio" };
+const REPORTS = { href: "/informes", label: "Informes" };
 const MENU: Record<Role, { href: string; label: string }[]> = {
   admin: [
     HOME,
+    REPORTS,
     { href: "/admin/cuentas", label: "Cuentas" },
     { href: "/admin/areas", label: "Áreas" },
     { href: "/admin/feriados", label: "Feriados" },
     { href: "/admin/oficina", label: "Oficina" },
   ],
-  supervisor: [HOME, { href: "/revision", label: "Revisión" }],
+  supervisor: [HOME, { href: "/revision", label: "Revisión" }, REPORTS],
   staff: [HOME],
-  viewer: [HOME],
+  viewer: [HOME, REPORTS],
   intern: [HOME, { href: "/mi-qr", label: "Mi QR" }, { href: "/asistencia", label: "Mi asistencia" }],
 };
 

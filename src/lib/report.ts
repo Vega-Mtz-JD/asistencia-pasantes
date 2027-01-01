@@ -89,3 +89,16 @@ export function totalsOf(days: ReportDay[]): Totals {
 /** "+2 h 15 min" o "−4 h 17 min". */
 export const formatDifference = (minutes: number): string =>
   `${minutes > 0 ? "+" : minutes < 0 ? "−" : ""}${formatDuration(Math.abs(minutes))}`;
+
+/** Las columnas del informe, en orden. Las usan la pantalla, el PDF y el Excel. */
+export const COLUMNS: { label: string; value: (totals: Totals) => string }[] = [
+  { label: KIND_NAMES.attended, value: (t) => String(t.attended) },
+  { label: KIND_NAMES.absent, value: (t) => String(t.absent) },
+  { label: KIND_NAMES.justified, value: (t) => String(t.justified) },
+  { label: KIND_NAMES.unrecorded, value: (t) => String(t.unrecorded) },
+  { label: "Atrasos", value: (t) => (t.lateDays ? `${t.lateDays} (${formatDuration(t.lateMinutes)})` : "0") },
+  { label: "Horas aceptadas", value: (t) => formatDuration(t.acceptedMinutes) },
+  { label: "Horas por revisar", value: (t) => formatDuration(t.openMinutes) },
+  { label: "Horas totales", value: (t) => formatDuration(t.acceptedMinutes + t.openMinutes) },
+  { label: "Diferencia", value: (t) => formatDifference(t.differenceMinutes) },
+];
