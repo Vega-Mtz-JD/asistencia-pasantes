@@ -57,6 +57,13 @@
       "when": 1798805262440,
       "tag": "0007_revisiones",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798805421848,
+      "tag": "0008_correcciones",
+      "breakpoints": true
     }
   ]
 }

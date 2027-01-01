@@ -1,17 +1,18 @@
 import { and, asc, desc, eq, getTableColumns, inArray, lt, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db, type Db, type Tx } from "@/db";
-import { areas, interns, reviews, user, workdays } from "@/db/schema";
+import { areas, corrections, interns, reviews, user, workdays } from "@/db/schema";
+import type { Proposed } from "@/lib/correction";
 import {
   allowedDecisions, countsHours, DECISION_RESULT, DECISIONS, isClosed, REASONS, reviewedThrough,
-  type DaySchedule, type Decision, type Reason, type ReviewStatus,
+  type CorrectionStatus, type DaySchedule, type Decision, type Reason, type ReviewStatus,
 } from "@/lib/day";
 import { laPazDate } from "@/lib/time";
 import { toSegments, type Segment } from "@/lib/workday";
 import { marksByDay, type MarkView } from "./attendance";
 import { logAudit } from "./audit";
 import { UserError } from "./errors";
-import { ensureWorkdays, isVisible } from "./workdays";
+import { ensureWorkdays, hasPendingCorrection, isVisible } from "./workdays";
 
 /** Un día y la versión que la persona tenía en pantalla. */
 export type DayRef = { id: string; version: number };
@@ -32,8 +33,19 @@ export type ReviewDay = DayRef & {
     reason: Reason | null;
     comment: string | null;
     response: string | null;
+    respondedAt: Date | null;
     by: string;
   } | null;
+  /** La última que pidió el pasante. */
+  correction: {
+    id: string;
+    proposed: Proposed;
+    reason: string;
+    status: CorrectionStatus;
+    comment: string | null;
+  } | null;
+  /** Alguna corrección cambió sus marcas. */
+  corrected: boolean;
 };
 
 const CHANGED = "Un día cambió mientras lo revisabas. Mira la lista de nuevo.";
@@ -66,13 +78,25 @@ export async function loadDays(from: Db | Tx, where: SQL | undefined): Promise<R
   const last = await from
     .selectDistinctOn([reviews.workdayId], {
       workdayId: reviews.workdayId, decision: reviews.decision, reason: reviews.reason,
-      comment: reviews.comment, response: reviews.response, by: user.name,
+      comment: reviews.comment, response: reviews.response,
+      respondedAt: reviews.respondedAt, by: user.name,
     })
     .from(reviews)
     .innerJoin(user, eq(user.id, reviews.supervisorId))
     .where(inArray(reviews.workdayId, ids))
     .orderBy(reviews.workdayId, desc(reviews.createdAt));
   const lastReviews = new Map(last.map(({ workdayId, ...review }) => [workdayId, review]));
+
+  const asked = await from
+    .select({
+      workdayId: corrections.workdayId, id: corrections.id, proposed: corrections.proposed,
+      reason: corrections.reason, status: corrections.status, comment: corrections.comment,
+    })
+    .from(corrections)
+    .where(inArray(corrections.workdayId, ids))
+    .orderBy(asc(corrections.createdAt));
+  const lastCorrections = new Map(asked.map(({ workdayId, ...correction }) => [workdayId, correction]));
+  const corrected = new Set(asked.filter((c) => c.status === "accepted").map((c) => c.workdayId));
 
   return rows.map(({ id, version, date, status, schedule, description }) => {
     const own = marks.get(id) ?? [];
@@ -84,6 +108,8 @@ export async function loadDays(from: Db | Tx, where: SQL | undefined): Promise<R
       schedule: schedule?.blocks ?? [],
       complete: segments.length > 0 && segments.at(-1)!.end !== null,
       lastReview: lastReviews.get(id) ?? null,
+      correction: lastCorrections.get(id) ?? null,
+      corrected: corrected.has(id),
     };
   });
 }
@@ -107,7 +133,7 @@ export async function listReviewable(
   for (const { internId } of people) await ensureWorkdays(internId, now);
 
   const rows = await db
-    .select({ internId: workdays.internId, date: workdays.date, status: workdays.status })
+    .select({ internId: workdays.internId, date: workdays.date, status: workdays.status, asks: hasPendingCorrection })
     .from(workdays)
     .innerJoin(interns, eq(interns.userId, workdays.internId))
     .where(and(
@@ -123,7 +149,7 @@ export async function listReviewable(
       return {
         ...person, active,
         pending: days.filter((day) => !isClosed(day.status)).length,
-        answered: days.filter((day) => day.status === "answered").length,
+        answered: days.filter((day) => day.status === "answered" || day.asks).length,
         reviewedThrough: reviewedThrough(days),
       };
     })
@@ -220,17 +246,23 @@ export async function acceptAll(
   });
 }
 
+const waits = (day: ReviewDay) => day.correction?.status === "pending";
+
 /** Si "Aceptar todo" cierra este día. */
-export const canAcceptAll = (day: ReviewDay) => day.status === "pending" && day.complete;
+export const canAcceptAll = (day: ReviewDay) => 
+  day.status === "pending" && day.complete && !waits(day);
+
+/** Texto opcional de hasta 500 caracteres. Vacío es null. */
+export const note = z
+  .string(RELOAD)
+  // Los formularios envían \r\n: la persona ve y cuenta un solo carácter.
+  .transform((text) => text.replace(/\r\n/g, "\n").trim() || null)
+  .refine((text) => !text || text.length <= 500, "Usa como máximo 500 caracteres.");
 
 const decisionInput = z.object({
   decision: z.enum(DECISIONS, RELOAD),
   reason: z.enum(REASONS, "Elige un motivo.").optional(),
-  comment: z
-    .string(RELOAD)
-    .transform((text) => text.replace(/\r\n/g, "\n").trim() || null)
-    .refine((text) => !text || text.length <= 500, "Usa como máximo 500 caracteres.")
-    .optional(),
+  comment: note.optional(),
 });
 
 /** Una decisión para uno o varios días. Se aplica a todos o a ninguno. */
@@ -255,6 +287,7 @@ export async function decide(
     if (!versions.size) throw new UserError("Elige al menos un día.");
     if (days.length !== versions.size || days.some((day) => versions.get(day.id) !== day.version))
       throw new UserError(CHANGED);
+    if (days.some(waits)) throw new UserError("Resuelve primero la corrección de ese día.");
     if (!days.every((day) => allowedDecisions(day.status, { hasMarks: day.marks.length > 0 }).includes(decision)))
       throw new UserError("Esa opción no corresponde a todos los días elegidos.");
     await record(tx, supervisorId, days, { decision, reason, comment }, now);

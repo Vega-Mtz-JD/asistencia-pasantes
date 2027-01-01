@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, type Db, type Tx } from "@/db";
 import { holidays, interns, marks, user, workdays } from "@/db/schema";
@@ -30,6 +30,9 @@ const view = {
   )`,
 };
 
+/** Las marcas anuladas por una corrección se guardan, pero ya no cuentan. */
+export const isValid = isNull(marks.voidedBy);
+
 const RELOAD = "Recarga la página e intenta de nuevo.";
 const KIND_NAMES: Record<MarkKind, string> = { in: "llegada", out: "salida" };
 /** Un toque doble no convierte la llegada en salida. */
@@ -47,7 +50,7 @@ export async function marksByDay(from: Db | Tx, workdayIds: string[]): Promise<M
   const rows = await from
     .select({ workdayId: marks.workdayId, ...view })
     .from(marks)
-    .where(inArray(marks.workdayId, workdayIds))
+    .where(and(inArray(marks.workdayId, workdayIds), isValid))
     .orderBy(asc(marks.markedAt));
   const days = new Map<string, MarkView[]>();
   for (const { workdayId, ...row } of rows) days.set(workdayId, [...(days.get(workdayId) ?? []), row]);
@@ -59,7 +62,7 @@ export const marksOf = (from: Db | Tx, internId: string, date: string): Promise<
     .select(view)
     .from(marks)
     .innerJoin(workdays, eq(workdays.id, marks.workdayId))
-    .where(and(eq(workdays.internId, internId), eq(workdays.date, date)))
+    .where(and(eq(workdays.internId, internId), eq(workdays.date, date), isValid))
     .orderBy(asc(marks.markedAt));
 
 const nextKind = (today: MarkView[]): MarkKind => (today.at(-1)?.kind === "in" ? "out" : "in");
@@ -203,7 +206,7 @@ export async function getMonth(
     .select({ date: workdays.date, kind: marks.kind, at: marks.markedAt })
     .from(marks)
     .innerJoin(workdays, eq(workdays.id, marks.workdayId))
-    .where(inMonth)
+    .where(and(inMonth, isValid))
     .orderBy(asc(marks.markedAt));
   const byDate = new Map<string, Mark[]>();
   for (const { date, ...row } of rows) byDate.set(date, [...(byDate.get(date) ?? []), row]);

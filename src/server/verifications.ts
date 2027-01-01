@@ -2,7 +2,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { areas, interns, marks, user, verifications, workdays } from "@/db/schema";
 import { laPazDate } from "@/lib/time";
-import { marksOf, type MarkView } from "./attendance";
+import { isValid, marksOf, type MarkView } from "./attendance";
 import { UserError } from "./errors";
 
 const UNAVAILABLE = "Esa cuenta no está activa o le faltan datos.";
@@ -20,7 +20,7 @@ const lastMark = async (internId: string, now: Date) =>
     .select({ id: marks.id })
     .from(marks)
     .innerJoin(workdays, eq(workdays.id, marks.workdayId))
-    .where(and(eq(workdays.internId, internId), eq(workdays.date, laPazDate(now))))
+    .where(and(eq(workdays.internId, internId), eq(workdays.date, laPazDate(now)), isValid))
     .orderBy(desc(marks.markedAt))
     .limit(1))[0];
 

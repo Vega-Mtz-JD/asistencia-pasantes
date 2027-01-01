@@ -4,13 +4,18 @@ import { interns, schedules, user, workdays } from "@/db/schema";
 import type { DaySchedule } from "@/lib/day";
 import { addDays, laPazDate, weekdayOf } from "@/lib/time";
 
+export const hasPendingCorrection = sql<boolean>`exists (
+  select 1 from corrections where corrections.workday_id = workdays.id and corrections.status = 'pending'
+)`;
+
 /**
  * Si un día se muestra: tiene marcas, ya se decidió algo, o se esperaba al pasante.
  * La consulta debe unir `interns`.
  */
 export const isVisible = sql`(
   workdays.status <> 'pending'
-  or exists (select 1 from marks where marks.workday_id = workdays.id)
+  or exists (select 1 from marks where marks.workday_id = workdays.id and marks.voided_by is null)
+  or ${hasPendingCorrection}
   or (
     workdays.schedule is not null
     and workdays.date >= interns.start_date

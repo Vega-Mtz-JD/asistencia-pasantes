@@ -56,3 +56,6 @@ export function reviewedThrough(days: { date: string; status: ReviewStatus }[]):
   const open = days.findIndex((day) => !isClosed(day.status));
   return (open === -1 ? days.at(-1) : days[open - 1])?.date ?? null;
 }
+
+export const CORRECTION_STATUSES = ["pending", "accepted", "rejected"] as const;
+export type CorrectionStatus = (typeof CORRECTION_STATUSES)[number];

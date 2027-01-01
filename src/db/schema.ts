@@ -3,7 +3,8 @@ import {
   bigint, boolean, check, date, doublePrecision, index, integer, jsonb, pgEnum, pgTable, smallint, text, time,
   timestamp, uniqueIndex,
 } from "drizzle-orm/pg-core";
-import { DECISIONS, REASONS, REVIEW_STATUSES, type DaySchedule } from "@/lib/day";
+import type { Proposed } from "@/lib/correction";
+import { CORRECTION_STATUSES, DECISIONS, REASONS, REVIEW_STATUSES, type DaySchedule } from "@/lib/day";
 import { LOCATION_RESULTS } from "@/lib/location";
 import { ROLES } from "@/lib/roles";
 import { MARK_KINDS } from "@/lib/workday";
@@ -156,6 +157,24 @@ export const workdays = pgTable("workdays", {
 export const markKindEnum = pgEnum("mark_kind", MARK_KINDS);
 export const locationResultEnum = pgEnum("location_result", LOCATION_RESULTS);
 
+export const correctionStatusEnum = pgEnum("correction_status", CORRECTION_STATUSES);
+
+/** El pasante propone cómo debió quedar un día y el supervisor decide. */
+export const corrections = pgTable("corrections", {
+  id: id(),
+  workdayId: text("workday_id").notNull().references(() => workdays.id),
+  proposed: jsonb("proposed").$type<Proposed>().notNull(),
+  reason: text("reason").notNull(),
+  status: correctionStatusEnum("status").notNull().default("pending"),
+  createdAt: at("created_at").notNull(),
+  decidedBy: text("decided_by").references(() => user.id),
+  decidedAt: at("decided_at"),
+  comment: text("comment"),
+}, (t) => [
+  index("correction_workday").on(t.workdayId, t.createdAt),
+  uniqueIndex("correction_one_pending").on(t.workdayId).where(sql`${t.status} = 'pending'`),
+]);
+
 /** La hora es la del servidor. Ubicación, red y dispositivo son pistas que envía el celular. */
 export const marks = pgTable("marks", {
   id: id(),
@@ -168,9 +187,14 @@ export const marks = pgTable("marks", {
   accuracyMeters: integer("accuracy_meters"),
   /** Nulo si no había cómo saberlo. */
   officeNetwork: boolean("office_network"),
-  deviceId: text("device_id").notNull(),
+  /** Nulo si la marca viene de una corrección. */
+  deviceId: text("device_id"),
   /** Lo crea el celular al tocar: reenviar la misma marca no la duplica. */
   requestId: text("request_id").notNull().unique(),
+  /** La corrección que agregó esta marca. */
+  correctionId: text("correction_id").references(() => corrections.id),
+  /** La corrección que la anuló. Nunca se borra. */
+  voidedBy: text("voided_by").references(() => corrections.id),
 }, (t) => [index("mark_workday").on(t.workdayId, t.markedAt)]);
 
 /** Alguien vio al pasante después de esa marca. */
