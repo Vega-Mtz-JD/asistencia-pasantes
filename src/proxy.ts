@@ -1,0 +1,12 @@
+import { getSessionCookie } from "better-auth/cookies";
+import { NextResponse, type NextRequest } from "next/server";
+
+/** Atajo para quien no tiene sesión. El permiso real lo comprueba requireUser. */
+export function proxy(request: NextRequest) {
+  if (getSessionCookie(request)) return NextResponse.next();
+  return NextResponse.redirect(new URL("/ingresar", request.url));
+}
+
+export const config = {
+  matcher: ["/((?!ingresar|api/auth|api/salud|_next/|.*\\.[a-z0-9]+$).*)"],
+};

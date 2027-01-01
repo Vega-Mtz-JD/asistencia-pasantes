@@ -1,6 +1,7 @@
 "use client";
 
 import { createAuthClient } from "better-auth/react";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 const { signIn } = createAuthClient();
@@ -15,6 +16,7 @@ const field =
   "h-12 w-full rounded-2xl border border-white/40 bg-[#101a4a]/80 px-4 text-base outline-none focus-visible:ring-3 focus-visible:ring-[#ffd68a]";
 
 export function LoginForm() {
+  const router = useRouter();
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
 
@@ -29,8 +31,11 @@ export function LoginForm() {
           password: String(data.get("password")),
         });
         if (result.error) setError(messageFor(result.error.status));
-        // Carga completa: así ninguna pantalla guardada de otra sesión se reutiliza.
-        else window.location.assign("/inicio");
+        else {
+          router.replace("/inicio");
+          // Descarta pantallas guardadas de una sesión anterior.
+          router.refresh();
+        }
       } catch {
         setError("No se pudo conectar. Revisa tu internet y vuelve a probar.");
       }
