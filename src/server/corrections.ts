@@ -51,6 +51,10 @@ export async function respond(
       .for("no key update");
     if (day?.status !== "observed") throw new UserError("Este día ya no espera una respuesta.");
     if (day.version !== ref.version) throw new UserError("Este día cambió. Recarga la página.");
+    // Si no marcó y le devolvieron lo que envió, "es correcto" no dice nada que se pueda aceptar.
+    if (!response && await tx.$count(corrections, eq(corrections.workdayId, day.id))
+      && !(await marksOf(tx, internId, day.date)).length)
+      throw new UserError("Corrige el día o explica qué pasó.");
     await answer(tx, day, response, now);
     await logAudit(tx, {
       actorId: internId, action: "workday.respond", entity: "workday", entityId: day.id,
@@ -110,7 +114,8 @@ export async function requestCorrection(
         throw new UserError("Este día cambió mientras escribías. Revísalo y envía de nuevo.");
 
       const current = toSegments(await marksOf(tx, internId, date));
-      const description = described !== day.description ? described : null;
+      // Vacío es un cambio: borrar lo que había escrito.
+      const description = described !== day.description ? described ?? "" : null;
       const problem = validateProposed(proposed, current, { described: description !== null });
       if (problem) throw new UserError(problem);
       // Sin marcas, lo que hizo es lo único que su supervisor tiene para decidir.
@@ -136,11 +141,14 @@ export async function requestCorrection(
   }
 }
 
-/** El pasante retira lo que pidió, mientras nadie lo resolvió. Queda guardado. */
+/**
+ * El pasante retira lo que pidió, mientras nadie lo resolvió. Queda guardado.
+ * Si con eso había contestado a su supervisor, el día vuelve a esperar que lo corrija.
+ */
 export async function withdrawCorrection(internId: string, correctionId: string, now = new Date()): Promise<void> {
   await db.transaction(async (tx) => {
     const [day] = await tx
-      .select({ id: workdays.id, version: workdays.version })
+      .select({ id: workdays.id, version: workdays.version, status: workdays.status, sentAt: corrections.createdAt })
       .from(workdays)
       .innerJoin(corrections, eq(corrections.workdayId, workdays.id))
       .where(and(eq(corrections.id, correctionId), eq(workdays.internId, internId)))
@@ -152,7 +160,15 @@ export async function withdrawCorrection(internId: string, correctionId: string,
       .where(and(eq(corrections.id, correctionId), eq(corrections.status, "pending")))
       .returning({ id: corrections.id }) : [];
     if (!withdrawn) throw new UserError(RESOLVED);
-    await tx.update(workdays).set({ version: day.version + 1 }).where(eq(workdays.id, day.id));
+    const [reopened] = day.status === "answered" ? await tx
+      .update(reviews)
+      .set({ response: null, respondedAt: null })
+      .where(and(eq(reviews.workdayId, day.id), eq(reviews.decision, "observe"), eq(reviews.respondedAt, day.sentAt)))
+      .returning({ id: reviews.id }) : [];
+    await tx
+      .update(workdays)
+      .set({ version: day.version + 1, ...(reopened && { status: "observed" }) })
+      .where(eq(workdays.id, day.id));
     await logAudit(tx, {
       actorId: internId, action: "correction.withdraw", entity: "correction", entityId: correctionId,
       before: { status: "pending" }, after: { status: "withdrawn" },

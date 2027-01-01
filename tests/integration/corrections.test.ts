@@ -2,7 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, test } from "vitest";
 import { db } from "@/db";
 import { auditLogs, corrections, interns, marks, reviews } from "@/db/schema";
-import { getToday, mark } from "@/server/attendance";
+import { getToday, mark, setDescription } from "@/server/attendance";
 import { requestCorrection, respond, withdrawCorrection } from "@/server/corrections";
 import { getCalendar } from "@/server/calendar";
 import { getReport } from "@/server/reports";
@@ -69,6 +69,17 @@ describe("responder", () => {
     expect((await day(5)).lastReview?.response).toBe("Hubo paro");
     await expect(respond(ana, await day(5), "Otra", monday)).rejects.toThrow("Este día ya no espera una respuesta.");
     expect((await listReviewable(eva, monday))[0]).toMatchObject({ pending: 5, answered: 2 });
+  });
+
+  test("«es correcto» no sirve para un día llenado que le devolvieron; sí para uno vacío sin enviar", async () => {
+    const { ana, day, ask, observe, sendBack } = await setup();
+    await ask(6, full);
+    await sendBack(6);
+    await expect(respond(ana, await day(6), null, monday)).rejects.toThrow("Corrige el día o explica qué pasó.");
+    await respond(ana, await day(6), "Me equivoqué de día", monday);
+    await observe(7);
+    await respond(ana, await day(7), null, monday);
+    expect(await day(7)).toMatchObject({ status: "answered" });
   });
 
   test("no responde días ajenos ni una versión vieja", async () => {
@@ -252,7 +263,9 @@ describe("días anteriores a la cuenta", () => {
     const { ana, ask, pending } = await late();
     await ask("2026-12-29");
     const [first] = await pending();
-    expect(first).toMatchObject({ date: "2026-12-29", filledLater: true });
+    expect(first).toMatchObject({
+      date: "2026-12-29", filledLater: true, usual: true, schedule: [{ startTime: "08:00", endTime: "12:00" }],
+    });
     await withdrawCorrection(ana, first.correction!.id, monday);
     expect((await pending())[0].date).toBe("2027-01-04");
   });
@@ -265,6 +278,19 @@ describe("días anteriores a la cuenta", () => {
     expect(row.totals).toMatchObject({ attended: 1, halfDays: 1, unrecorded: 0, differenceMinutes: 0 });
     expect((await getCalendar(ana, "2026-12", monday))!.days.filter((d) => d.state).map((d) => [d.date.slice(8), d.state]))
       .toEqual([["28", "empty"], ["29", "accepted"], ["30", "empty"], ["31", "empty"]]);
+  });
+});
+
+describe("qué hizo", () => {
+  test("borrar el texto de un día con marcas es un cambio", async () => {
+    const { ana, day, accept } = await setup();
+    await setDescription(ana, "Soporte", "2027-01-05", on(5, "18:00:00"));
+    const five = await day(5);
+    await requestCorrection(ana, "2027-01-05", {
+      proposed: [{ start: "08:00", end: null }], reason: "No fue eso", description: "", version: five.version,
+    }, monday);
+    await accept(5, 1);
+    expect((await closed(ana, 5)).description).toBeNull();
   });
 });
 
@@ -323,6 +349,32 @@ describe("retirar una corrección", () => {
     expect(await db.$count(corrections)).toBe(2);
     const logs = (await db.select().from(auditLogs)).filter((log) => log.action === "correction.withdraw");
     expect(logs).toMatchObject([{ actorId: ana, entityId: correction!.id }]);
+  });
+
+  test("retirar lo reenviado vuelve a pedir la corrección", async () => {
+    const { ana, ask, day, sendBack } = await setup();
+    const state = async (date: string) =>
+      (await getCalendar(ana, "2027-01", monday))!.days.find((d) => d.date === date)!.state;
+    for (const [number, date] of [[6, "2027-01-06"], [5, "2027-01-05"]] as const) {
+      await ask(number, full);
+      await sendBack(number, "¿Seguro?");
+      await ask(number, [{ start: "08:00", end: "11:00" }]);
+      expect(await state(date)).toBe("review");
+      await withdrawCorrection(ana, (await day(number)).correction!.id, monday);
+      expect(await day(number)).toMatchObject({
+        status: "observed", lastReview: { comment: "¿Seguro?", response: null, respondedAt: null },
+      });
+      expect(await state(date)).toBe("fix");
+    }
+  });
+
+  test("retirar algo enviado después de responder conserva la respuesta", async () => {
+    const { ana, ask, day, observe } = await setup();
+    await observe(5);
+    await respond(ana, await day(5), "Hubo paro", on(11, "09:00:00"));
+    await ask(5, full);
+    await withdrawCorrection(ana, (await day(5)).correction!.id, monday);
+    expect(await day(5)).toMatchObject({ status: "answered", lastReview: { response: "Hubo paro" } });
   });
 
   test("no retira la de otra persona ni una ya resuelta", async () => {

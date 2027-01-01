@@ -25,6 +25,8 @@ const focusOnMount = (element: HTMLElement | null) => element?.focus();
 const keyOf = (day: ReviewDay) => `${day.id}:${day.version}`;
 const choices = (day: ReviewDay) =>
   allowedDecisions(day.status, { hasMarks: day.marks.length > 0, asks: awaitsCorrection(day) });
+/** Envió que ese día no hubo horas: aceptarlo lo cierra sin asistencia. */
+const emptied = (day: ReviewDay) => awaitsCorrection(day) && !day.correction!.proposed.length;
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : `${count} ${many}`);
 
 const DONE: Record<Decision, string> = {
@@ -92,7 +94,7 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
       () => decideAction(internId, targets.map((day) => ({
         id: day.id, version: day.version, ...(decision === "accept" && { halfDays: shiftOf(day) }),
       })), { decision, ...input }),
-      () => ({ message: DONE[decision] }),
+      () => ({ message: DONE[decision === "accept" && targets.every(emptied) ? "absent" : decision] }),
     );
 
   const acceptClear = () =>
@@ -197,6 +199,7 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
                     {day.halfDays && <p className="text-muted-foreground">Suma {describeHalves(day.halfDays)}.</p>}
                     <LastReview day={day} />
                     <PendingCorrection day={day} title={day.segments.length ? "Pide corregir este día" : "Llenó este día después"} />
+                    {emptied(day) && <p className="text-muted-foreground">Al aceptar, el día queda como «No vino».</p>}
                     {options.includes("accept") && day.suggested && (isClear(day) ? (
                       <p className="flex flex-wrap items-center gap-x-3 text-muted-foreground">
                         Suma {describeHalves(day.suggested)}.

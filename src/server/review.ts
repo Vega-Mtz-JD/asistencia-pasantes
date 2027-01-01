@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, getTableColumns, inArray, lt, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, inArray, isNull, lt, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db, type Db, type Tx } from "@/db";
 import { areas, corrections, holidays, interns, reviews, user, workdays } from "@/db/schema";
@@ -15,7 +15,7 @@ import { marksByDay, type MarkView } from "./attendance";
 import { logAudit } from "./audit";
 import { UserError } from "./errors";
 import { getIntern } from "./organization";
-import { ensureAll, ensureWorkdays, hasPendingCorrection, isVisible, sinceOf, weekOf } from "./workdays";
+import { ensureAll, ensureWorkdays, hasPendingCorrection, isVisible, sinceOf, earlierSchedules } from "./workdays";
 
 /** Un día y la versión que la persona tenía en pantalla. */
 export type DayRef = { id: string; version: number };
@@ -53,7 +53,7 @@ export type ReviewDay = DayRef & {
     id: string;
     proposed: Proposed;
     reason: string;
-    /** Qué hizo ese día, si lo cambió. */
+    /** Qué hizo ese día, si lo cambió. Vacío si lo borró. */
     description: string | null;
     status: CorrectionStatus;
     comment: string | null;
@@ -126,6 +126,14 @@ export async function loadDays(from: Db | Tx, where: SQL | undefined): Promise<R
     .orderBy(asc(corrections.createdAt));
   const lastCorrections = new Map(asked.map(({ workdayId, ...correction }) => [workdayId, correction]));
   const corrected = new Set(asked.filter((c) => c.status === "accepted").map((c) => c.workdayId));
+
+  // Lo que envió de antes de tener cuenta se compara con su horario actual.
+  const sentEarly = rows.filter((row) => !row.schedule
+    && (row.status !== "pending" || lastCorrections.get(row.id)?.status === "pending"));
+  for (const [internId, days] of Map.groupBy(sentEarly, (row) => row.internId)) {
+    const scheduleOn = await earlierSchedules(from, internId);
+    for (const row of days) row.schedule = scheduleOn(row.date);
+  }
 
   return rows.map(({ id, internId, marked, version, date, status, schedule, description, holiday, visible, halfDays }) => {
     const own = marks.get(id) ?? [];
@@ -276,22 +284,10 @@ async function lockDays(tx: Tx, internId: string, refs: DayChoice[], now: Date) 
 
 /** Los días anteriores a que el sistema lo conociera no tienen horario: se guarda al decidirlos. */
 async function saveSchedules(tx: Tx, internId: string, days: ReviewDay[]): Promise<void> {
-  const missing = days.filter((day) => !day.schedule.length);
-  if (!missing.length) return;
-  const [intern] = await tx
-    .select({ trackedFrom: interns.trackedFrom, toleranceMinutes: interns.toleranceMinutes, createdAt: user.createdAt })
-    .from(interns)
-    .innerJoin(user, eq(user.id, interns.userId))
-    .where(eq(interns.userId, internId));
-  const known = intern.trackedFrom ?? laPazDate(intern.createdAt);
-  const week = await weekOf(tx, internId);
-  for (const { id, date } of missing) {
-    const blocks = week.get(weekdayOf(date));
-    if (date < known && blocks)
-      await tx
-        .update(workdays)
-        .set({ schedule: { toleranceMinutes: intern.toleranceMinutes, blocks } })
-        .where(eq(workdays.id, id));
+  const scheduleOn = await earlierSchedules(tx, internId);
+  for (const { id, date } of days) {
+    const schedule = scheduleOn(date);
+    if (schedule) await tx.update(workdays).set({ schedule }).where(and(eq(workdays.id, id), isNull(workdays.schedule)));
   }
 }
 
@@ -305,7 +301,7 @@ async function resolveCorrection(
     .update(corrections).set({ status, comment, decidedBy: supervisorId, decidedAt: now }).where(eq(corrections.id, id));
   if (accept) {
     await applyCorrection(tx, id, day, proposed);
-    if (description) await tx.update(workdays).set({ description }).where(eq(workdays.id, day.id));
+    if (description !== null) await tx.update(workdays).set({ description: description || null }).where(eq(workdays.id, day.id));
   }
   await logAudit(tx, {
     actorId: supervisorId, action: accept ? "correction.accept" : "correction.reject",

@@ -39,8 +39,11 @@ export function LastReview({ day }: { day: ReviewDay }) {
   // Antes una corrección se rechazaba sin decidir el día: esas no tienen otra explicación.
   const rejected = day.correction?.status === "rejected" && day.correction.comment !== day.lastReview?.comment
     ? day.correction : null;
+  // Sin marcas, las horas que no se aceptaron son lo único que explica de qué se habla.
+  const sent = day.correction?.status === "rejected" && !day.segments.length ? day.correction.proposed : null;
   return (
     <>
+      {sent && <p className="text-muted-foreground tabular-nums">Horas enviadas: {sent.map(describeSegment).join(", ")}</p>}
       {review && (review.reason || review.comment) && (
         <div className="grid gap-1 border-l-2 pl-3">
           <p className="break-words whitespace-pre-line">
@@ -74,8 +77,8 @@ export function PendingCorrection({ day, title }: { day: ReviewDay; title: strin
       <p className="tabular-nums">
         {day.segments.length > 0 ? "Después" : "Horas"}: {day.correction.proposed.map(describeSegment).join(", ") || "sin registro"}
       </p>
-      {day.correction.description && (
-        <p className="break-words whitespace-pre-line">Qué hizo: {day.correction.description}</p>
+      {day.correction.description !== null && (
+        <p className="break-words whitespace-pre-line">Qué hizo: {day.correction.description || "sin texto"}</p>
       )}
       {day.segments.length > 0 && <p className="break-words whitespace-pre-line">Motivo: {day.correction.reason}</p>}
     </div>

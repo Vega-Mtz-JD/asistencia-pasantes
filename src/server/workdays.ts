@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
-import { db, type Tx } from "@/db";
+import { db, type Db, type Tx } from "@/db";
 import { interns, schedules, user, workdays } from "@/db/schema";
 import type { DaySchedule } from "@/lib/day";
 import { addDays, laPazDate, weekdayOf } from "@/lib/time";
@@ -31,7 +31,7 @@ export const sinceOf = (startDate: string, createdAt: Date): string => {
 };
 
 /** Los tramos del horario actual, por día de la semana. */
-export async function weekOf(tx: Tx, internId: string): Promise<Map<number, DaySchedule["blocks"]>> {
+export async function weekOf(tx: Db | Tx, internId: string): Promise<Map<number, DaySchedule["blocks"]>> {
   const blocks = await tx
     .select().from(schedules).where(eq(schedules.internId, internId)).orderBy(asc(schedules.startTime));
   const byWeekday = new Map<number, DaySchedule["blocks"]>();
@@ -41,6 +41,27 @@ export async function weekOf(tx: Tx, internId: string): Promise<Map<number, DayS
       { startTime: startTime.slice(0, 5), endTime: endTime.slice(0, 5) },
     ]);
   return byWeekday;
+}
+
+/**
+ * El horario que le habría tocado un día anterior a que el sistema lo conociera: el actual.
+ * Nulo desde entonces, porque esos días guardan el suyo.
+ */
+export async function earlierSchedules(
+  from: Db | Tx,
+  internId: string,
+): Promise<(date: string) => DaySchedule | null> {
+  const [intern] = await from
+    .select({ trackedFrom: interns.trackedFrom, toleranceMinutes: interns.toleranceMinutes, createdAt: user.createdAt })
+    .from(interns)
+    .innerJoin(user, eq(user.id, interns.userId))
+    .where(eq(interns.userId, internId));
+  const known = intern.trackedFrom ?? laPazDate(intern.createdAt);
+  const week = await weekOf(from, internId);
+  return (date) => {
+    const blocks = date < known ? week.get(weekdayOf(date)) : undefined;
+    return blocks ? { toleranceMinutes: intern.toleranceMinutes, blocks } : null;
+  };
 }
 
 /** Si hoy marcó, guarda el horario de hoy sin esperar a mañana. Para antes de desactivarlo. */

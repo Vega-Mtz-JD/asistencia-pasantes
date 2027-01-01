@@ -3,7 +3,7 @@ import { assignments } from "@/db/schema";
 import { addDays, formatDay, laPazDate } from "@/lib/time";
 import { decide, getReview } from "@/server/review";
 import {
-  db, enter, expectNoSidewaysScroll, onlySeededDays, pastMonth, resetDb, seedAccount, seedDay, seedIntern,
+  askCorrection, db, enter, expectNoSidewaysScroll, onlySeededDays, pastMonth, resetDb, seedAccount, seedDay, seedIntern,
 } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
@@ -186,6 +186,10 @@ test("llena un día, le piden corregir, lo envía de nuevo y se acepta", async (
   await main(page).getByRole("link", { name: `Tu supervisor te pide corregir el ${formatDay(date(7))}` }).click();
   await expect(main(page)).toContainText("Eva: Saliste a mediodía");
   await expect(main(page).getByText("Saliste a mediodía")).toHaveCount(1);
+  // El formulario ya está abierto; responder con texto queda después de cancelar.
+  await button(page, "Cancelar").click();
+  await expect(button(page, "Es correcto")).toHaveCount(0);
+  await expect(button(page, "Responder")).toBeVisible();
   await button(page, "Llenar este día").click();
   await expect(main(page).getByLabel("Qué hiciste ese día")).toHaveValue("Instalé impresoras");
   await expect(main(page).getByLabel("Llegada 1")).toHaveValue("08:00");
@@ -202,6 +206,20 @@ test("llena un día, le piden corregir, lo envía de nuevo y se acepta", async (
   await expect(main(page).getByText("Aceptado. Suma medio día")).toBeVisible();
   await expect(main(page)).toContainText("Instalé impresoras");
   expect(await day(7)).toBeUndefined();
+});
+
+test("vuelve a las horas marcadas y envía solo lo que hizo", async ({ page }) => {
+  const { ana, eva, day } = await setup();
+  const was = await day(6);
+  await askCorrection(ana.userId, date(6), [{ start: "08:00", end: "15:00" }], "Olvidé la salida");
+  await decide(eva.userId, ana.userId, [await day(6)], { decision: "observe", reason: "other", comment: "Las horas estaban bien" });
+  await enter(page, ana);
+  await page.goto(`/asistencia/${date(6)}?editar`);
+  await expect(main(page).getByLabel("Qué hiciste ese día")).toHaveValue("Soporte");
+  await main(page).getByLabel("Salida 1").fill(was.segments[0].end ?? "");
+  await main(page).getByLabel("Motivo").fill("Solo falta lo que hice");
+  await button(page, "Enviar a mi supervisor").click();
+  await expect(main(page).getByRole("status")).toHaveText("Enviado. Tu supervisor lo revisará.");
 });
 
 test("solo el pasante abre sus días", async ({ page }) => {

@@ -160,6 +160,16 @@ test("resuelve correcciones y muestra respuestas primero", async ({ page }) => {
   await expect(row(page, 5)).toHaveCount(0);
 });
 
+test("aceptar que no hubo horas avisa que el día queda como no vino", async ({ page }) => {
+  const { ana, eva } = await setup();
+  await askCorrection(ana.userId, date(8), [], "Marqué por error");
+  await enter(page, eva);
+  await page.goto(`/revision/${ana.userId}`);
+  await expect(row(page, 8)).toContainText("Al aceptar, el día queda como «No vino».");
+  await button(page, `Aceptar, ${formatDay(date(8))}`).click();
+  await expect(main(page).getByRole("status")).toHaveText("Guardado: no vino.");
+});
+
 test("ve un mes y reabre un día cerrado", async ({ page }) => {
   const { ana, eva, days } = await setup();
   await decide(eva.userId, ana.userId, (await days()).filter((day) => day.complete), { decision: "accept" });

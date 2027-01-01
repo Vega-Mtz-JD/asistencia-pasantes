@@ -22,7 +22,11 @@ export default async function DayPage({ params, searchParams }: PageProps<"/asis
   const { day, isToday } = found;
   const name = formatDay(fecha);
   const closed = day !== null && isClosed(day.status);
-  const rejected = day?.correction?.status === "rejected" ? day.correction : null;
+  const vacant = !day?.segments.length;
+  // Lo que le devolvieron, o lo que retiró de un día vacío, para no escribirlo otra vez.
+  const previous = day?.correction && (day.correction.status === "rejected" || (vacant && day.correction.status === "withdrawn"))
+    ? day.correction : null;
+  const returned = vacant && day?.status === "observed" && day.correction !== null;
   const empty = ((await getCalendar(user.id, fecha.slice(0, 7)))?.days ?? [])
     .filter(({ date, state }) => state === "empty" && date !== fecha).map(({ date }) => date);
   const next = empty.find((date) => date > fecha) ?? empty[0];
@@ -51,13 +55,15 @@ export default async function DayPage({ params, searchParams }: PageProps<"/asis
         {isToday && <p className="text-muted-foreground">Podrás corregir este día desde mañana.</p>}
         <DayActions
           key={fecha}
-          startOpen={editar !== undefined}
+          startOpen={editar !== undefined || returned}
+          returned={returned}
           date={fecha}
           version={day?.version ?? null}
           question={day?.status === "observed" ? { id: day.id, version: day.version } : null}
           current={day?.segments.map(({ start, end }) => ({ start, end })) ?? []}
-          previous={rejected?.proposed ?? null}
-          description={rejected?.description ?? day?.description ?? ""}
+          previous={previous?.proposed ?? null}
+          saved={day?.description ?? ""}
+          description={previous?.description ?? day?.description ?? ""}
           next={next ? { href: `/asistencia/${next}?editar`, label: `Siguiente día sin llenar: ${formatDay(next)}` } : null}
           asked={day && !closed && awaitsCorrection(day) ? day.correction!.id : null}
           canCorrect={!isToday && !closed && !(day && awaitsCorrection(day))}
