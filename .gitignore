@@ -1,0 +1,12 @@
+.superpowers/
+.env*
+!.env.example
+node_modules/
+.next/
+out/
+test-results/
+playwright-report/
+*.tsbuildinfo
+next-env.d.ts
+.vercel
+.DS_Store
