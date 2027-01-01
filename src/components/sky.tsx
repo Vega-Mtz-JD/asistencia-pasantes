@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { css, HORIZON, mix, skyColors, veilColor, VEIL, type RGB } from "@/lib/sky";
+import { css, HORIZON, mix, skyColors, STRIP_MOUNTAIN, STRIP_VEIL, veilColor, VEIL, type RGB } from "@/lib/sky";
 import { cn } from "@/lib/utils";
 
 // Puntos del Illimani: posición horizontal y altura, ambas de 0 a 1.
@@ -33,6 +33,7 @@ function paint(
   h: number,
   hour: number,
   seconds: number,
+  strip: boolean,
 ) {
   const { top, bottom } = skyColors(hour);
   const sky = ctx.createLinearGradient(0, 0, 0, h);
@@ -49,12 +50,14 @@ function paint(
     }
 
   // El velo oscurece la zona del texto y se desvanece antes de la montaña.
-  const veil = ctx.createLinearGradient(0, 0, 0, h);
-  veil.addColorStop(0, veilColor(VEIL));
-  veil.addColorStop(0.5, veilColor(VEIL));
-  veil.addColorStop(0.72, veilColor(0));
-  ctx.fillStyle = veil;
-  ctx.fillRect(0, 0, w, h);
+  if (!strip) {
+    const veil = ctx.createLinearGradient(0, 0, 0, h);
+    veil.addColorStop(0, veilColor(VEIL));
+    veil.addColorStop(0.5, veilColor(VEIL));
+    veil.addColorStop(0.72, veilColor(0));
+    ctx.fillStyle = veil;
+    ctx.fillRect(0, 0, w, h);
+  }
 
   // El sol sale a las 6:00 y se pone a las 18:36. Recorre la zona sin texto:
   // la mitad derecha en pantallas anchas y la parte baja en las angostas.
@@ -89,7 +92,18 @@ function paint(
   ctx.lineTo(w, h);
   ctx.closePath();
   ctx.fillStyle = snow;
+  ctx.globalAlpha = strip ? STRIP_MOUNTAIN : 1;
   ctx.fill();
+  ctx.globalAlpha = 1;
+
+  // En la franja el título queda sobre la montaña: el velo la cubre también.
+  if (strip) {
+    const veil = ctx.createLinearGradient(0, 0, 0, h);
+    veil.addColorStop(0, veilColor(VEIL));
+    veil.addColorStop(0.5, veilColor(STRIP_VEIL));
+    ctx.fillStyle = veil;
+    ctx.fillRect(0, 0, w, h);
+  }
 
   ctx.beginPath();
   ctx.moveTo(0, h);
@@ -103,7 +117,16 @@ function paint(
 }
 
 /** Fondo decorativo. Ocupa a su contenedor, que debe tener position: relative. */
-export function Sky({ initialHour, className }: { initialHour: number; className?: string }) {
+export function Sky({
+  initialHour,
+  strip = false,
+  className,
+}: {
+  initialHour: number;
+  /** Encabezado bajo de las pantallas de trabajo. */
+  strip?: boolean;
+  className?: string;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -119,7 +142,7 @@ export function Sky({ initialHour, className }: { initialHour: number; className
     const hourNow = () => (initialHour + (performance.now() - start) / 3_600_000) % 24;
     const draw = () => {
       const { width, height } = canvas.getBoundingClientRect();
-      paint(ctx, width, height, hourNow(), still.matches ? 0 : performance.now() / 1000);
+      paint(ctx, width, height, hourNow(), still.matches ? 0 : performance.now() / 1000, strip);
     };
     const resize = () => {
       const { width, height } = canvas.getBoundingClientRect();
@@ -156,7 +179,7 @@ export function Sky({ initialHour, className }: { initialHour: number; className
       observer.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [initialHour]);
+  }, [initialHour, strip]);
 
   const { top, bottom } = skyColors(initialHour);
   return (

@@ -1,0 +1,60 @@
+# Publicar el sistema
+
+## Variables
+
+| Variable | Qué es |
+|---|---|
+| `DATABASE_URL` | Conexión de Neon que dice `-pooler` |
+| `DATABASE_URL_DIRECT` | Conexión de Neon sin `-pooler`, para las migraciones |
+| `BETTER_AUTH_SECRET` | Texto secreto. Genera uno con `openssl rand -base64 32` |
+| `BETTER_AUTH_URL` | Dirección pública, por ejemplo `https://mi-proyecto.vercel.app` |
+
+Escríbelas solo en el panel del servicio. Nunca en el código ni en un chat.
+
+## Neon y Vercel
+
+1. En Neon crea un proyecto con PostgreSQL 17 y copia sus dos conexiones.
+2. En Vercel importa el repositorio de GitHub y carga las cuatro variables en **Production**.
+3. Publica. Las migraciones corren solas antes de compilar.
+4. Si Vercel te da otra dirección, corrige `BETTER_AUTH_URL` y vuelve a publicar.
+5. Comprueba que `/api/salud` responda `{"ok":true}`.
+
+El plan gratuito de Vercel es para uso personal no comercial. Antes del piloto con la institución hay que consultarles.
+
+Las vistas previas no tienen base de datos. Si alguna vez las necesitas, dales una base aparte: nunca la real.
+
+## Primer administrador
+
+Desde tu computadora, en una terminal que no guarde el historial, con la conexión de producción:
+
+```bash
+DATABASE_URL="conexión directa de Neon" npm run admin:create -- --name "Nombre" --email correo@ejemplo.com
+```
+
+Muestra la contraseña temporal una sola vez.
+
+## Copia semanal
+
+Necesitas `pg_dump` 17 o superior.
+
+```bash
+pg_dump --format=custom --file="asistencia-$(date +%F).dump" "conexión directa de Neon"
+```
+
+La copia tiene datos personales: guárdala cifrada, donde acuerden con la institución, y nunca en GitHub.
+
+Para restaurarla en una base **vacía**:
+
+```bash
+pg_restore --no-owner --dbname="conexión de la base vacía" asistencia-2027-01-08.dump
+```
+
+Prueba una restauración antes del piloto. Una copia que nunca se restauró no cuenta.
+
+## Alternativa: Render
+
+1. Crea un Web Service desde el repositorio. Render detecta el `Dockerfile`.
+2. Carga las variables y usa `/api/salud` como ruta de salud.
+3. Aplica las migraciones desde tu computadora antes de publicar: `DATABASE_URL_DIRECT="…" npm run db:migrate`.
+
+El plan gratuito se duerme tras 15 minutos sin uso y tarda cerca de un minuto en despertar. Revisa también que el límite de intentos distinga a cada persona: si el registro dice *could not determine a client IP*, hay que configurar `advanced.ipAddress` en `src/server/auth.ts` con los datos de su proxy.

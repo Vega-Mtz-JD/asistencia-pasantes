@@ -15,6 +15,9 @@ const STOPS: [hour: number, top: RGB, bottom: RGB][] = [
 const NIGHT: RGB = [16, 26, 74];
 /** Opacidad del velo azul noche que se dibuja detrás del texto. */
 export const VEIL = 0.35;
+/** En la franja el texto llega hasta abajo: el velo crece y la montaña se transparenta. */
+export const STRIP_VEIL = 0.6;
+export const STRIP_MOUNTAIN = 0.55;
 /** Altura donde termina el degradado, como fracción de la pantalla. */
 export const HORIZON = 0.85;
 
@@ -42,6 +45,12 @@ export function skyColors(hour: number): { top: RGB; bottom: RGB } {
 export function textBackdrop(hour: number): RGB {
   const { top, bottom } = skyColors(hour);
   return mix(mix(top, bottom, 0.45 / HORIZON), NIGHT, VEIL);
+}
+
+/** Peor caso de la franja: nieve blanca sobre el horizonte, con su velo. */
+export function stripBackdrop(hour: number): RGB {
+  const snow = mix(skyColors(hour).bottom, [255, 255, 255], 0.85);
+  return mix(mix(skyColors(hour).bottom, snow, STRIP_MOUNTAIN), NIGHT, STRIP_VEIL);
 }
 
 /** Contraste WCAG entre el color y el blanco, de 1 a 21. */

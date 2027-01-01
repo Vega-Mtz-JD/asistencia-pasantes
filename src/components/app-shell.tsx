@@ -36,8 +36,8 @@ export function AppShell({
   return (
     <>
       <header className="relative isolate overflow-hidden px-5 pt-4 pb-10 text-white sm:px-10 sm:pb-14">
-        <Sky initialHour={laPazHour(new Date())} />
-        <div className="mx-auto grid max-w-5xl gap-8">
+        <Sky strip initialHour={laPazHour(new Date())} />
+        <div className="mx-auto grid max-w-[59rem] gap-8">
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
             <div className="leading-tight">
               <p className="font-semibold">{user.name}</p>
