@@ -30,7 +30,7 @@ export type Scene = {
 
 const scene = (id: SceneId, tint: string, veil: number, gradient: [string, string]): Scene => ({
   sky: `/fondos/${id}-cielo.webp`, front: `/fondos/${id}-montana.webp`,
-  skySmall: `/fondos/${id}-cielo-900.webp`, frontSmall: `/fondos/${id}-montana-900.webp`,
+  skySmall: `/fondos/${id}-cielo-1200.webp`, frontSmall: `/fondos/${id}-montana-1200.webp`,
   tint, veil, gradient,
 });
 

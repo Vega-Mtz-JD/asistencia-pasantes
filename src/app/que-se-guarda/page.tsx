@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Sky } from "@/components/sky";
+import { Mountain } from "@/components/mountain";
 import { laPazHour } from "@/lib/time";
 import { getSessionUser } from "@/server/guard";
 
@@ -56,9 +56,9 @@ export default async function NoticePage() {
   const user = await getSessionUser();
   return (
     <>
-      <header className="relative isolate overflow-hidden px-5 pt-10 pb-10 text-white sm:px-10 sm:pb-14">
-        <Sky strip initialHour={laPazHour(new Date())} />
-        <h1 className="mx-auto max-w-[59rem] text-4xl font-light tracking-tight text-balance sm:text-5xl">
+      <header className="relative isolate overflow-hidden px-5 pt-10 pb-10 text-white sm:px-10 sm:pt-14">
+        <Mountain place="strip" hour={laPazHour(new Date())} />
+        <h1 className="mx-auto max-w-5xl text-3xl font-semibold text-balance sm:text-4xl">
           Qué se guarda y quién lo ve
         </h1>
       </header>

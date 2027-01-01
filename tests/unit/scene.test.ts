@@ -23,6 +23,6 @@ test.each(SCENES)("%s existe, pesa poco y tiene el mismo marco que los demás", 
   const weigh = (...paths: string[]) => paths.reduce((sum, path) => sum + statSync(file(path)).size, 0) / 1024;
   expect(weigh(sky, front)).toBeLessThan(550);
   expect(weigh(skySmall, frontSmall)).toBeLessThan(250);
-  for (const [path, width, height] of [[sky, 1920, 1423], [front, 1920, 1423], [skySmall, 900, 1113], [frontSmall, 900, 1113]] as const)
+  for (const [path, width, height] of [[sky, 1920, 1423], [front, 1920, 1423], [skySmall, 1200, 1484], [frontSmall, 1200, 1484]] as const)
     expect(await sharp(file(path)).metadata()).toMatchObject({ format: "webp", width, height });
 });

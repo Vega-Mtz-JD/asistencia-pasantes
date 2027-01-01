@@ -190,8 +190,8 @@ await Promise.all(Object.entries(FIT).map(async ([name, fit]) => {
   const files = await Promise.all([
     sky().resize(1920).webp({ quality: 80 }).toFile(join(target, `${name}-cielo.webp`)),
     front().resize(1920).webp({ quality: 66, ...save }).toFile(join(target, `${name}-montana.webp`)),
-    sky().extract(SMALL).resize(900).webp({ quality: 78 }).toFile(join(target, `${name}-cielo-900.webp`)),
-    front().extract(SMALL).resize(900).webp({ quality: 60, ...save }).toFile(join(target, `${name}-montana-900.webp`)),
+    sky().extract(SMALL).resize(1200).webp({ quality: 78 }).toFile(join(target, `${name}-cielo-1200.webp`)),
+    front().extract(SMALL).resize(1200).webp({ quality: 60, ...save }).toFile(join(target, `${name}-montana-1200.webp`)),
   ]);
   const weight = (a, b) => `${Math.round((files[a].size + files[b].size) / 1024)} KB`;
   console.log(`${name}: ${weight(0, 1)}, celular ${weight(2, 3)}, diferencia ${drift.toFixed(1)} px`);

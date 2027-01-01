@@ -1,0 +1,124 @@
+/*
+ * El Illimani detrás de un encabezado, en tres planos: cielo, lo que va detrás y montaña.
+ * La cumbre cae siempre en (--cx, --cy) y la montaña ocupa al menos --size de ancho,
+ * sin que la foto deje de cubrir el encabezado.
+ */
+@layer components {
+  .mountain {
+    /* Dónde está el Illimani dentro de la foto, de 0 a 1, y su proporción. */
+    --c: 0.51;
+    --w: 0.34;
+    --p: 0.346;
+    --ratio: calc(1423 / 1920);
+    --cx: 62cqw;
+    --cy: 36cqh;
+    --size: 56cqw;
+    /* Lo que la foto puede moverse sin mostrar su borde. */
+    --spare: 4.5rem;
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    isolation: isolate;
+    container-type: size;
+  }
+  .mountain[data-place="login"] {
+    --cx: 60cqw;
+    --cy: 38cqh;
+  }
+  .mountain[data-place="strip"] {
+    --cx: 72cqw;
+    --cy: 30cqh;
+    --size: 34cqw;
+    --spare: 0px;
+  }
+  .mountain-layer {
+    position: absolute;
+    inset: 0;
+    will-change: transform;
+  }
+  .mountain-layer img {
+    --width: max(
+      var(--size) / var(--w),
+      (var(--cx) + var(--spare)) / var(--c),
+      (100cqw - var(--cx) + var(--spare)) / (1 - var(--c)),
+      (var(--cy) + var(--spare)) / (var(--p) * var(--ratio)),
+      (100cqh - var(--cy) + var(--spare)) / ((1 - var(--p)) * var(--ratio))
+    );
+    position: absolute;
+    max-width: none;
+    width: var(--width);
+    left: calc(var(--cx) - var(--c) * var(--width));
+    top: calc(var(--cy) - var(--p) * var(--ratio) * var(--width));
+  }
+  .mountain-veil {
+    position: absolute;
+    inset: -5rem;
+    background: linear-gradient(#121e48 55%, #121e4800 95%);
+  }
+  /* Detrás del reloj, para no opacar sus números. */
+  .mountain-top {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(#0b113080, #0b113000 38%);
+  }
+  /* Oscurece la parte baja, donde van los datos y los botones. */
+  .mountain-shade {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(#0b113000 50%, #0b1130e6 88%);
+  }
+  .mountain[data-place="strip"] .mountain-shade {
+    background: linear-gradient(90deg, #0b1130e0, #0b1130b3 55%, #0b113033);
+  }
+  .mountain-new {
+    animation: mountain-in 1s ease-out;
+  }
+  .mountain[data-place="home"] .mountain-drift,
+  .mountain[data-place="login"] .mountain-drift {
+    animation: mountain-drift 28s ease-in-out infinite alternate;
+  }
+  @keyframes mountain-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes mountain-drift {
+    from {
+      transform: translate3d(-0.75rem, 0, 0);
+    }
+    to {
+      transform: translate3d(0.75rem, 0, 0);
+    }
+  }
+  /* En el celular la foto es un recorte centrado en el Illimani. */
+  @media (width < 50rem) {
+    .mountain {
+      --c: 0.4795;
+      --w: 0.567;
+      --ratio: calc(1484 / 1200);
+      --cx: 52cqw;
+      --cy: 33cqh;
+      --size: 95cqw;
+      --spare: 2.5rem;
+    }
+    .mountain[data-place="login"] {
+      --cx: 52cqw;
+      --cy: 58cqh;
+    }
+    .mountain[data-place="strip"] {
+      --cx: 74cqw;
+      --cy: 34cqh;
+      --size: 62cqw;
+    }
+    /* El título puede llegar hasta la montaña. */
+    .mountain[data-place="strip"] .mountain-shade {
+      background: linear-gradient(90deg, #0b1130e0, #0b1130b3 55%, #0b113099);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mountain * {
+      animation: none !important;
+    }
+  }
+}

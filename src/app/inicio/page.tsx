@@ -3,7 +3,7 @@ import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
 import { AlertList } from "@/components/alert-list";
 import { NoticeLink } from "@/components/notice-link";
-import { Sky } from "@/components/sky";
+import { Mountain } from "@/components/mountain";
 import { TeamBoard } from "@/components/team-board";
 import { lastMonth, readMonth } from "@/lib/month";
 import { addDays, formatDay, laPazDate, laPazHour, laPazTime } from "@/lib/time";
@@ -128,9 +128,9 @@ async function InternHome({ user, month }: { user: SessionUser; month: string })
     <AppShell user={user} hero={
       <main className="flex-1">
         <div className="relative isolate overflow-hidden px-5 pt-8 pb-14 text-white sm:px-10 sm:pb-20">
-          <Sky initialHour={laPazHour(new Date())} />
+          <Mountain place="home" hour={laPazHour(new Date())} />
           <div className="grid gap-5">
-            <h1 id="saludo" tabIndex={-1} className="text-2xl font-semibold outline-none">Hola, {user.name.split(" ")[0]}</h1>
+            <h1 id="saludo" data-on-photo="" tabIndex={-1} className="text-2xl font-semibold outline-none">Hola, {user.name.split(" ")[0]}</h1>
             {unread && <NoticeCard />}
             {home ? (
               <MarkPanel initial={home} />

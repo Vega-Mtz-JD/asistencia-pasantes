@@ -4,7 +4,7 @@ import { signOut } from "@/app/session-actions";
 import { Avatar } from "@/components/avatar";
 import { MoreMenu } from "@/components/more-menu";
 import { NavLink } from "@/components/nav-link";
-import { Sky } from "@/components/sky";
+import { Mountain } from "@/components/mountain";
 import { ROLE_LABELS, type Role } from "@/lib/roles";
 import { SCENE, sceneAt } from "@/lib/scene";
 import { laPazHour } from "@/lib/time";
@@ -108,8 +108,8 @@ export function AppShell({ user, title, hero, children }: {
       <div className="flex min-w-0 flex-1 flex-col">
         {hero ?? (
           <header className="relative isolate overflow-hidden px-5 pt-10 pb-10 text-white sm:px-10 sm:pt-14 print:hidden">
-            <Sky strip initialHour={hour} />
-            <h1 className="max-w-6xl text-3xl font-semibold text-balance break-words sm:text-4xl">{title}</h1>
+            <Mountain place="strip" hour={hour} />
+            <h1 data-on-photo="large" className="max-w-6xl text-3xl font-semibold text-balance break-words sm:text-4xl">{title}</h1>
           </header>
         )}
         {children && <main className="w-full max-w-6xl flex-1 px-5 py-8 sm:px-10">{children}</main>}

@@ -52,3 +52,7 @@ const longDate = new Intl.DateTimeFormat("es-BO", { day: "numeric", month: "long
 
 /** AAAA-MM-DD como "8 de enero de 2027". */
 export const formatDate = (date: string): string => longDate.format(new Date(date));
+
+/** El saludo para una hora de La Paz, de 0 a 24. */
+export const greetingAt = (hour: number) =>
+  hour < 5 || hour >= 19 ? "Buenas noches" : hour < 12 ? "Buenos días" : "Buenas tardes";

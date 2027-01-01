@@ -13,7 +13,7 @@ const messageFor = (status: number) => {
 };
 
 const field =
-  "h-12 w-full rounded-2xl border border-white/40 bg-[#101a4a]/80 px-4 text-base outline-none focus-visible:ring-3 focus-visible:ring-[#ffd68a]";
+  "h-13 w-full rounded-lg border border-input bg-card px-3.5 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring";
 
 const noSubscription = () => () => {};
 
@@ -48,21 +48,21 @@ export function LoginForm({ destination }: { destination: string }) {
 
   return (
     <form onSubmit={submit} method="post" className="grid w-full max-w-sm gap-4">
-      <label className="grid gap-1.5">
+      <label className="grid gap-1.5 font-medium">
         Correo
         {/* type="text": el navegador rechazaría espacios que nosotros sí limpiamos. */}
         <input name="email" type="text" inputMode="email" autoComplete="username"
           autoCapitalize="none" spellCheck={false} required className={field} />
       </label>
-      <label className="grid gap-1.5">
+      <label className="grid gap-1.5 font-medium">
         Contraseña
         <input name="password" type="password" autoComplete="current-password" required className={field} />
       </label>
       {error && (
-        <p role="alert" className="rounded-xl bg-[#101a4a]/85 px-4 py-3 text-[#ffc9cd]">{error}</p>
+        <p role="alert" className="font-medium text-destructive">{error}</p>
       )}
       <button type="submit" disabled={pending || !ready}
-        className="h-12 rounded-2xl bg-white font-semibold text-[#1b2a6b] outline-none transition-transform focus-visible:ring-3 focus-visible:ring-[#ffd68a] active:scale-[0.98] disabled:opacity-70">
+        className="h-13 rounded-lg bg-primary font-semibold text-primary-foreground outline-none transition-transform focus-visible:ring-3 focus-visible:ring-ring active:scale-[0.98] disabled:opacity-70">
         {pending ? "Ingresando…" : "Ingresar"}
       </button>
     </form>
