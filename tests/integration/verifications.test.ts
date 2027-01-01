@@ -4,7 +4,7 @@ import { verifications } from "@/db/schema";
 import { setAccountActive } from "@/server/accounts";
 import { getToday, mark } from "@/server/attendance";
 import { saveArea, saveIntern } from "@/server/organization";
-import { getScanned, verify } from "@/server/verifications";
+import { getScanned, listVerified, verify } from "@/server/verifications";
 import { makeUser, resetDb } from "./helpers";
 
 beforeEach(resetDb);
@@ -62,4 +62,23 @@ test("nadie se verifica a sí mismo ni a una cuenta desactivada o inexistente", 
   await expect(verify(luis, ana, at("08:03"))).rejects.toThrow("Esa cuenta no está activa o le faltan datos.");
   await expect(verify(luis, "nadie", at("08:03"))).rejects.toThrow("Esa cuenta no está activa o le faltan datos.");
   expect(await db.select().from(verifications)).toHaveLength(0);
+});
+
+test("cada quien ve las verificaciones que hizo en los últimos 30 días", async () => {
+  const { ana, luis, eva } = await setup();
+  await send(ana, "in", at("08:00"));
+  await verify(luis, ana, at("08:05"));
+  await send(ana, "out", at("12:00"));
+  await verify(luis, ana, at("12:01"));
+  await verify(eva, ana, at("12:02"));
+  const seen = async (who: string, now: Date) =>
+    (await listVerified(who, now)).map(({ name, areaName, kind, at }) => [name, areaName, kind, at.toISOString()]);
+  const exit = ["Ana Quispe", "Sistemas", "out", at("12:01").toISOString()];
+  const arrival = ["Ana Quispe", "Sistemas", "in", at("08:05").toISOString()];
+  expect(await seen(luis, at("13:00"))).toEqual([exit, arrival]);
+  expect(await seen(eva, at("13:00"))).toHaveLength(1);
+  expect(await seen(ana, at("13:00"))).toEqual([]);
+  // A los 30 días exactos todavía sale la más reciente.
+  expect(await seen(luis, at("12:00", "2027-02-04"))).toEqual([exit]);
+  expect(await seen(luis, at("12:00", "2027-02-05"))).toEqual([]);
 });

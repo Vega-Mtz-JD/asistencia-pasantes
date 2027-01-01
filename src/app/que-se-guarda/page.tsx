@@ -37,7 +37,7 @@ const SECTIONS: { title: string; items: string[] }[] = [
       "Tus supervisores y observadores asignados ven tus horas, si marcaste en la oficina o lejos, quién te verificó, lo que escribiste y tus informes.",
       "Quien administra el sistema ve a todos y cuida las copias de seguridad.",
       "Tus notas personales solo las ves tú en el sistema. Quien maneja la base de datos o sus copias podría leerlas: no escribas ahí contraseñas.",
-      "Un funcionario que escanea tu QR ve solo tu nombre, tu área y tu última marca del día.",
+      "Un funcionario que escanea tu QR ve solo tu nombre, tu área y tu última marca del día. Después ve la lista de a quiénes verificó en los últimos 30 días, con la hora en que lo hizo.",
     ],
   },
   {

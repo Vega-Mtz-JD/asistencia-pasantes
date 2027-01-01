@@ -107,3 +107,15 @@ export async function getCalendar(
     total: { hours: hoursOf(accepted.reduce((sum, day) => sum + day.halfDays!, 0)), days: accepted.length },
   };
 }
+
+/** Un mes AAAA-MM con solo sus feriados, para quien no tiene asistencia propia. */
+export async function getHolidayCalendar(month: string): Promise<CalendarDay[]> {
+  const dates = datesOf(month);
+  const free = await db
+    .select().from(holidays).where(and(gte(holidays.date, dates[0]), lte(holidays.date, dates.at(-1)!)));
+  const nameOf = new Map(free.map(({ date, name }) => [date, name]));
+  return dates.map((date) => ({
+    date, holiday: nameOf.get(date) ?? null, state: nameOf.has(date) ? "holiday" : null, status: "pending", segments: [],
+    description: null, halfDays: null, suggested: null, filledLater: false, corrected: false, comment: null,
+  }));
+}

@@ -6,13 +6,15 @@ import { NoticeLink } from "@/components/notice-link";
 import { Sky } from "@/components/sky";
 import { TeamBoard } from "@/components/team-board";
 import { lastMonth, readMonth } from "@/lib/month";
-import { addDays, laPazDate, laPazHour } from "@/lib/time";
+import { addDays, formatDay, laPazDate, laPazHour, laPazTime } from "@/lib/time";
+import { KIND_LABELS } from "@/lib/workday";
 import { listAlerts } from "@/server/alerts";
 import { requireUser, type SessionUser } from "@/server/guard";
 import { needsNotice } from "@/server/notice";
 import { listReviewable } from "@/server/review";
 import { explainEmpty } from "@/server/scope";
 import { getTeam } from "@/server/team";
+import { listVerified } from "@/server/verifications";
 import { toQuery } from "@/app/informes/query";
 import { HOW_TO_SCAN } from "@/app/verificar/how-to-scan";
 import { loadHome } from "./home-state";
@@ -39,8 +41,39 @@ export default async function HomePage({ searchParams }: PageProps<"/inicio">) {
   }
   return (
     <AppShell user={user} title={`Hola, ${user.name.split(" ")[0]}`}>
-      {user.role === "staff" ? <p className="max-w-prose text-lg">{HOW_TO_SCAN}</p> : <Overview user={user} />}
+      {user.role === "staff" ? <StaffHome userId={user.id} /> : <Overview user={user} />}
     </AppShell>
+  );
+}
+
+/** Cómo verificar y a quiénes verificó, sin horas de pasantes. */
+async function StaffHome({ userId }: { userId: string }) {
+  const verified = await listVerified(userId);
+  const byDay = [...Map.groupBy(verified, ({ at }) => laPazDate(at))];
+  return (
+    <div className="grid gap-10">
+      <p className="max-w-prose text-lg">{HOW_TO_SCAN}</p>
+      <section aria-labelledby="verificaste" className="grid gap-4">
+        <h2 id="verificaste" className="text-2xl font-semibold">Verificaste en los últimos 30 días</h2>
+        {byDay.length === 0 && <p className="text-muted-foreground">Todavía no verificaste a nadie.</p>}
+        {byDay.map(([date, rows]) => (
+          <div key={date} className="overflow-hidden rounded-xl border bg-card">
+            <h3 className="border-b bg-muted px-4 py-3 font-semibold first-letter:uppercase sm:px-6">{formatDay(date)}</h3>
+            <ul className="divide-y">
+              {rows.map(({ at, name, areaName, kind }) => (
+                <li key={`${at.getTime()} ${name}`} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-4 py-3 sm:px-6">
+                  <p className="min-w-0 break-words">
+                    <span className="font-semibold">{name}</span>{" "}
+                    <span className="text-muted-foreground">{areaName}</span>
+                  </p>
+                  <p className="tabular-nums">{KIND_LABELS[kind]}, verificada a las {laPazTime(at)}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </section>
+    </div>
   );
 }
 
