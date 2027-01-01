@@ -1,4 +1,4 @@
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db, type Tx } from "@/db";
 import { interns, schedules, user, workdays } from "@/db/schema";
 import type { DaySchedule } from "@/lib/day";
@@ -24,6 +24,32 @@ export const isVisible = sql<boolean>`(
   )
 )`;
 
+/** Los tramos del horario actual, por día de la semana. */
+async function weekOf(tx: Tx, internId: string): Promise<Map<number, DaySchedule["blocks"]>> {
+  const blocks = await tx
+    .select().from(schedules).where(eq(schedules.internId, internId)).orderBy(asc(schedules.startTime));
+  const byWeekday = new Map<number, DaySchedule["blocks"]>();
+  for (const { weekday, startTime, endTime } of blocks)
+    byWeekday.set(weekday, [
+      ...(byWeekday.get(weekday) ?? []),
+      { startTime: startTime.slice(0, 5), endTime: endTime.slice(0, 5) },
+    ]);
+  return byWeekday;
+}
+
+/** Si hoy marcó, guarda el horario de hoy sin esperar a mañana. Para antes de desactivarlo. */
+export async function saveToday(tx: Tx, internId: string, now: Date): Promise<void> {
+  const today = laPazDate(now);
+  const blocks = (await weekOf(tx, internId)).get(weekdayOf(today));
+  const [intern] = await tx
+    .select({ toleranceMinutes: interns.toleranceMinutes }).from(interns).where(eq(interns.userId, internId));
+  if (blocks && intern)
+    await tx
+      .update(workdays)
+      .set({ schedule: { toleranceMinutes: intern.toleranceMinutes, blocks } })
+      .where(and(eq(workdays.internId, internId), eq(workdays.date, today), isNull(workdays.schedule)));
+}
+
 /**
  * Guarda los días en que se esperaba al pasante, hasta ayer, con el horario que regía.
  * Así un horario nuevo no cambia el pasado. Feriados y fechas de la pasantía no se miran
@@ -45,15 +71,7 @@ export async function syncWorkdays(tx: Tx, internId: string, now: Date): Promise
     ? addDays(intern.syncedThrough, 1) : laPazDate(owner.createdAt);
   if (first > yesterday) return;
 
-  const blocks = await tx
-    .select().from(schedules).where(eq(schedules.internId, internId)).orderBy(asc(schedules.startTime));
-  const byWeekday = new Map<number, DaySchedule["blocks"]>();
-  for (const { weekday, startTime, endTime } of blocks)
-    byWeekday.set(weekday, [
-      ...(byWeekday.get(weekday) ?? []),
-      { startTime: startTime.slice(0, 5), endTime: endTime.slice(0, 5) },
-    ]);
-
+  const byWeekday = await weekOf(tx, internId);
   const rows: (typeof workdays.$inferInsert)[] = [];
   for (let date = first; date <= yesterday; date = addDays(date, 1)) {
     const expected = byWeekday.get(weekdayOf(date));

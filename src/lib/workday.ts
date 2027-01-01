@@ -13,7 +13,8 @@ export type Segment = { start: string; end: string | null; minutes: number | nul
 export const describeSegment = ({ start, end }: Pick<Segment, "start" | "end">): string =>
   end ? `${start} a ${end}` : `${start} sin salida`;
 
-const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+/** Minutos desde medianoche de una hora HH:MM. */
+export const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 
 /** Une cada llegada con su salida. Recibe las marcas de un día, en orden. */
 export function toSegments(marks: Mark[]): Segment[] {

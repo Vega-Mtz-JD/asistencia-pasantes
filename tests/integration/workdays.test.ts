@@ -112,3 +112,17 @@ test("un día cerrado como ausencia se ve, pero no suma horas", async () => {
   expect(month?.days.map((day) => day.review)).toEqual(["absent", "absent"]);
   expect(await shown(on(6))).toEqual(["4 no-record", "5 complete"]);
 });
+
+test("desactivar a un pasante el día que trabajó conserva el horario de ese día", async () => {
+  const { admin, ana, rows } = await setup();
+  await arrive(ana, on(8));
+  await setAccountActive(admin.id, ana, false, on(8, "18:00"));
+  expect((await rows()).find((row) => row.date === "2027-01-08")?.schedule)
+    .toEqual({ toleranceMinutes: 15, blocks: [{ startTime: "08:00", endTime: "12:00" }] });
+});
+
+test("desactivarlo sin que haya marcado ese día no crea el día", async () => {
+  const { admin, ana, rows } = await setup();
+  await setAccountActive(admin.id, ana, false, on(8, "18:00"));
+  expect((await rows()).at(-1)?.date).toBe("2027-01-07");
+});

@@ -10,7 +10,7 @@ import { addDays, laPazDate } from "@/lib/time";
 import { logAudit } from "./audit";
 import { auth } from "./auth";
 import { UserError, violates } from "./errors";
-import { syncWorkdays } from "./workdays";
+import { saveToday, syncWorkdays } from "./workdays";
 import type { SessionUser } from "./guard";
 
 export type AccountRow = Omit<SessionUser, "mustChangePassword">;
@@ -177,7 +177,10 @@ export async function setAccountActive(
     if (!active) await keepAnAdmin(tx, userId);
     // Primero la cuenta y después sus días: el mismo orden que al guardar la pasantía.
     await tx.select({ id: user.id }).from(user).where(eq(user.id, userId)).for("no key update");
-    if (!active) await syncWorkdays(tx, userId, now);
+    if (!active) {
+      await syncWorkdays(tx, userId, now);
+      await saveToday(tx, userId, now);
+    }
     const [changed] = await tx
       .update(user)
       .set({ active })
