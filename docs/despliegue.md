@@ -9,6 +9,8 @@
 | `BETTER_AUTH_SECRET` | Texto secreto. Genera uno con `openssl rand -base64 32` |
 | `BETTER_AUTH_URL` | Dirección pública, por ejemplo `https://mi-proyecto.vercel.app` |
 
+Cambiar `BETTER_AUTH_SECRET` cierra todas las sesiones e invalida los QR y escaneos abiertos. No borra datos.
+
 Escríbelas solo en el panel del servicio. Nunca en el código ni en un chat.
 
 ## Neon y Vercel
@@ -43,6 +45,12 @@ Muestra la contraseña temporal una sola vez.
 4. Prueba marcar en cada piso, con WiFi y con datos móviles. Si salen muchas ubicaciones imprecisas, ajusta el radio.
 
 Agregar la red de la oficina es opcional. Solo se reconoce si el servidor recibe **una** dirección en `X-Forwarded-For`; con varios proxies queda sin comprobar.
+
+## Probar el QR
+
+1. `BETTER_AUTH_URL` debe ser la dirección pública: es la que va dentro del QR.
+2. Cada funcionario ingresa una vez en el navegador que abre la cámara. En iPhone, la aplicación instalada y el navegador guardan sesiones separadas.
+3. Escanea con un Android y un iPhone, con brillo bajo y desde unos dos metros.
 
 ## Copia semanal
 

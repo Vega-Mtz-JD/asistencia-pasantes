@@ -64,6 +64,15 @@ Tampoco borres `.env.local`: tiene la configuración de tu laptop y no está en 
 4. Espera un minuto, toca **Me voy** y escribe qué hiciste.
 5. Abre **Mi asistencia** para ver el día y las horas.
 
+Para probar la verificación y la revisión necesitas varias cuentas abiertas a la vez. Usa navegadores distintos, o una ventana normal y una de incógnito:
+
+1. Como **administrador**, crea un funcionario y un supervisor, y en la cuenta del supervisor asígnale el pasante.
+2. Como **pasante**, marca tu llegada y abre **Mi QR**.
+3. Como **supervisor**, abre **Revisión**. Solo muestra días que ya terminaron, así que el día de hoy aparece mañana.
+4. Como **pasante**, abre **Mi asistencia**, entra a un día anterior y toca **Corregir las horas**. Solo se puede desde el día en que se creó la cuenta.
+
+La cámara no puede abrir el QR de tu laptop: su dirección dice `localhost`, que en el celular es el propio celular. Para escanear de verdad hay que publicar.
+
 Desde un celular todavía no se puede probar: primero hay que publicar el sistema con HTTPS. Los pasos están en [despliegue.md](despliegue.md).
 
 ## Continuar programando
@@ -98,13 +107,13 @@ npm run test:integration
 npm run build && npm run test:e2e
 ```
 
-Para seguir con Claude, abre esta misma sesión en la aplicación y escribe qué quieres hacer, por ejemplo: *"Planeemos la etapa 3"*.
+Para seguir con Claude, abre esta misma sesión en la aplicación y escribe qué quieres hacer, por ejemplo: *"Planeemos la etapa 4"*.
 
 ### En qué quedamos (1 de enero de 2027)
 
 - **Etapa 1**, cuentas, áreas y horarios: terminada, en la rama `main`.
 - **Etapa 2**, marcar e historial: terminada, en la rama `main`.
-- **Etapa 3**, QR, verificación, revisión del supervisor y correcciones: plan escrito en la rama `etapa-3`, falta programarla.
+- **Etapa 3**, QR, verificación, revisión del supervisor y correcciones: programada en la rama `etapa-3`. Falta unirla a `main`.
 - **Publicación:** falta crear el repositorio en GitHub y las cuentas de Neon y Vercel.
 
 ## Copia de seguridad
