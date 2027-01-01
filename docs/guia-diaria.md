@@ -75,7 +75,7 @@ La cámara no puede abrir el QR de tu laptop: su dirección dice `localhost`, qu
 
 Desde un celular todavía no se puede probar: primero hay que publicar el sistema con HTTPS. Los pasos están en [despliegue.md](despliegue.md).
 
-**Al incorporar a un pasante de verdad:** las faltas se cuentan desde que completas su área y su horario. Si le entregas la contraseña días después, pon en **Fecha de inicio** su primer día real.
+**Al incorporar a un pasante de verdad:** las faltas se cuentan desde que completas su área y su horario. Si le entregas la contraseña días después, pon en **Inicio de la pasantía** su primer día real.
 
 ## Continuar programando
 
