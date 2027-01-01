@@ -1,6 +1,8 @@
 import { Swatch } from "@/components/day-state";
 import { CALENDAR_LABELS } from "@/lib/calendar";
 import type { DayCounts, Week } from "@/lib/progress";
+import { formatDay } from "@/lib/time";
+import type { Team } from "@/server/team";
 
 const dayOfMonth = (date: string) => Number(date.slice(8));
 const weekName = ({ from, to }: Pick<Week, "from" | "to">) =>
@@ -20,10 +22,10 @@ function Chart({ title, children }: { title: string; children: React.ReactNode }
 const Empty = ({ children }: { children: React.ReactNode }) => <p className="text-muted-foreground">{children}</p>;
 
 /** Horas de cada semana: las aceptadas abajo y las que esperan revisión encima. */
-export function WeekBars({ weeks }: { weeks: Week[] }) {
+export function WeekBars({ title, weeks }: { title: string; weeks: Week[] }) {
   const max = Math.max(...weeks.map((week) => week.acceptedHours + week.reviewHours), 0);
   return (
-    <Chart title="Mis horas por semana">
+    <Chart title={title}>
       {max === 0 ? <Empty>Todavía no hay horas en este mes.</Empty> : (
         <>
           <ol className="flex gap-2 sm:gap-4">
@@ -64,7 +66,7 @@ const RING = [
 ] as const;
 
 /** Cómo se reparten los días del mes, con las horas aceptadas al centro. */
-export function DayRing({ counts, hours }: { counts: DayCounts; hours: number }) {
+export function DayRing({ title, counts, hours }: { title: string; counts: DayCounts; hours: number }) {
   const present = RING.filter(([state]) => counts[state] > 0);
   const total = present.reduce((sum, [state]) => sum + counts[state], 0);
   // Un círculo de 100 de contorno: cada parte es un porcentaje.
@@ -76,7 +78,7 @@ export function DayRing({ counts, hours }: { counts: DayCounts; hours: number })
     size: (counts[state] / total) * 100,
   }));
   return (
-    <Chart title="Cómo van mis días">
+    <Chart title={title}>
       {total === 0 ? <Empty>Todavía no hay días en este mes.</Empty> : (
         <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
           <svg viewBox="0 0 40 40" className="size-36 shrink-0" aria-hidden="true">
@@ -102,25 +104,62 @@ export function DayRing({ counts, hours }: { counts: DayCounts; hours: number })
   );
 }
 
+const SHOWN = 8;
+
 /** Horas por persona o por área, de mayor a menor. */
 export function HourBars({ title, rows }: { title: string; rows: { name: string; hours: number }[] }) {
   const max = Math.max(...rows.map((row) => row.hours), 0);
   const sorted = [...rows].sort((a, b) => b.hours - a.hours);
+  const list = (some: typeof rows) => (
+    <ul className="grid gap-3">
+      {some.map(({ name, hours }, i) => (
+        <li key={`${name} ${i}`} className="grid gap-1">
+          <span className="flex justify-between gap-4">
+            <span className="truncate">{name}</span><span className="shrink-0 tabular-nums">{hours} h</span>
+          </span>
+          <span aria-hidden="true" className="h-3 rounded-r bg-muted">
+            <span className="block h-full rounded-r bg-day-accepted" style={{ width: sizeOf(hours, max) }} />
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <Chart title={title}>
       {max === 0 ? <Empty>Todavía no hay horas aceptadas en este mes.</Empty> : (
-        <ul className="grid gap-3">
-          {sorted.map(({ name, hours }) => (
-            <li key={name} className="grid gap-1">
-              <span className="flex justify-between gap-4">
-                <span className="truncate">{name}</span><span className="shrink-0 tabular-nums">{hours} h</span>
-              </span>
-              <span aria-hidden="true" className="h-3 rounded-r bg-muted">
-                <span className="block h-full rounded-r bg-day-accepted" style={{ width: sizeOf(hours, max) }} />
-              </span>
+        <>
+          {list(sorted.slice(0, SHOWN))}
+          {sorted.length > SHOWN && (
+            <details>
+              <summary className="w-fit cursor-pointer rounded py-1 font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring">
+                Ver {sorted.length - SHOWN} más
+              </summary>
+              <div className="mt-3">{list(sorted.slice(SHOWN))}</div>
+            </details>
+          )}
+        </>
+      )}
+    </Chart>
+  );
+}
+
+/** Cuántos vinieron de los que se esperaba, cada día de la semana. */
+export function AttendanceBars({ days }: { days: Team["attendance"] }) {
+  return (
+    <Chart title="Asistencia de esta semana">
+      {days.length === 0 ? <Empty>Esta semana todavía no se esperó a nadie.</Empty> : (
+        <ol className="flex gap-1">
+          {days.map(({ date, present, expected }) => (
+            <li key={date} className="grid min-w-0 max-w-20 flex-1 gap-1.5 text-center">
+              <span className="sr-only">{formatDay(date)}: {present} de {expected}</span>
+              <span aria-hidden="true" className="text-sm whitespace-nowrap tabular-nums">{present} de {expected}</span>
+              <div aria-hidden="true" className="mx-auto flex h-28 w-full max-w-10 items-end overflow-hidden rounded-t bg-muted">
+                <div className="w-full rounded-t bg-day-accepted" style={{ height: sizeOf(present, expected) }} />
+              </div>
+              <span aria-hidden="true" className="text-xs whitespace-nowrap text-muted-foreground sm:text-sm">{formatDay(date).slice(0, 3)} {dayOfMonth(date)}</span>
             </li>
           ))}
-        </ul>
+        </ol>
       )}
     </Chart>
   );

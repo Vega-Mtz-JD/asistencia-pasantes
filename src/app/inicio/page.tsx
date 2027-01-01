@@ -4,7 +4,7 @@ import { AppShell, TopBar } from "@/components/app-shell";
 import { AlertList } from "@/components/alert-list";
 import { NoticeLink } from "@/components/notice-link";
 import { Sky } from "@/components/sky";
-import { TodayPanel } from "@/components/today-panel";
+import { TeamBoard } from "@/components/team-board";
 import { lastMonth, readMonth } from "@/lib/month";
 import { addDays, laPazDate, laPazHour } from "@/lib/time";
 import { listAlerts } from "@/server/alerts";
@@ -12,7 +12,7 @@ import { requireUser, type SessionUser } from "@/server/guard";
 import { needsNotice } from "@/server/notice";
 import { listReviewable } from "@/server/review";
 import { explainEmpty } from "@/server/scope";
-import { getTodayPanel } from "@/server/today";
+import { getTeam } from "@/server/team";
 import { toQuery } from "@/app/informes/query";
 import { HOW_TO_SCAN } from "@/app/verificar/how-to-scan";
 import { loadHome } from "./home-state";
@@ -44,11 +44,11 @@ export default async function HomePage({ searchParams }: PageProps<"/inicio">) {
   );
 }
 
-/** Lo de hoy, lo que conviene mirar y las secciones de cada rol. */
+/** Cómo va el equipo, lo que conviene mirar y las secciones de cada rol. */
 async function Overview({ user }: { user: SessionUser }) {
   const { id, role } = user;
-  const [today, alerts, people] = await Promise.all([
-    getTodayPanel(id),
+  const [team, alerts, people] = await Promise.all([
+    getTeam(id),
     role === "viewer" ? null : listAlerts(id),
     role === "supervisor" ? listReviewable(id) : [],
   ]);
@@ -61,21 +61,17 @@ async function Overview({ user }: { user: SessionUser }) {
 
   return (
     <div className="grid gap-10">
-      {(today.length > 0 || (alerts && alerts.length > 0)) && (
-        <div className="grid gap-10 lg:grid-cols-2">
-          {today.length > 0 && <TodayPanel people={today} />}
-          {alerts && (
-            <AlertList people={alerts} href={({ internId, alerts }) => {
-              if (role === "supervisor") return `/revision/${internId}`;
-              // Un informe que incluya los días de los avisos.
-              const from = alerts.flatMap((alert) => alert.dates).sort()[0];
-              const year = addDays(from, 365);
-              return `/informes/${internId}?${toQuery({ from, to: year < yesterday ? year : yesterday })}`;
-            }} />
-          )}
-        </div>
+      {team.people.length > 0 && <TeamBoard team={team} byArea={role === "admin"} />}
+      {alerts && (team.people.length > 0 || alerts.length > 0) && (
+        <AlertList people={alerts} href={({ internId, alerts }) => {
+          if (role === "supervisor") return `/revision/${internId}`;
+          // Un informe que incluya los días de los avisos.
+          const from = alerts.flatMap((alert) => alert.dates).sort()[0];
+          const year = addDays(from, 365);
+          return `/informes/${internId}?${toQuery({ from, to: year < yesterday ? year : yesterday })}`;
+        }} />
       )}
-      {role !== "admin" && today.length === 0 && people.length === 0 && (
+      {role !== "admin" && team.people.length === 0 && people.length === 0 && (
         <p className="max-w-prose text-lg">{await explainEmpty(id)}</p>
       )}
       <ul className="divide-y border-y">

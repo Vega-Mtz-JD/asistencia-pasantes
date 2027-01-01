@@ -13,7 +13,10 @@ test.beforeEach(async ({ page }) => {
 
 const date = (day: number) => `${pastMonth}-${String(day).padStart(2, "0")}`;
 const main = (page: Page) => page.getByRole("main");
-const section = (page: Page, name: string) => main(page).getByRole("region", { name });
+const section = (page: Page, name: string) => main(page).getByRole("region", { name, exact: true });
+
+const person = (page: Page, name: string) => section(page, "Equipo").getByRole("listitem")
+  .filter({ has: page.getByRole("link", { name: `Ver calendario de ${name}`, exact: true }) });
 
 /** Ana marcó hoy y llegó tarde el 5; Luis no marcó hoy y no tiene nada pendiente. */
 async function setup(role: Role) {
@@ -31,8 +34,8 @@ async function setup(role: Role) {
 test("supervisor: hoy, qué mirar, y al aceptar el aviso se va", async ({ page }) => {
   const { ana, viewer } = await setup("supervisor");
   await enter(page, viewer);
-  await expect(section(page, "Hoy").getByRole("listitem").filter({ hasText: "Ana" })).toContainText(/llegó \d\d:\d\d/);
-  await expect(section(page, "Hoy").getByRole("listitem").filter({ hasText: "Luis" })).toContainText("todavía no marcó");
+  await expect(person(page, "Ana")).toContainText(/llegó \d\d:\d\d/);
+  await expect(person(page, "Luis")).toContainText("todavía no marcó");
   const alerts = section(page, "Para mirar");
   await expect(alerts).toContainText(`Llegó después de su horario el ${formatDay(date(5))}.`);
   await expect(alerts.getByRole("link")).toHaveCount(1);
@@ -51,7 +54,7 @@ test("supervisor: hoy, qué mirar, y al aceptar el aviso se va", async ({ page }
 test("administrador: ve a todos, entra al informe de esos días y conserva sus secciones", async ({ page }) => {
   const { ana, viewer } = await setup("admin");
   await enter(page, viewer);
-  await expect(section(page, "Hoy").getByRole("listitem")).toHaveCount(2);
+  await expect(section(page, "Equipo").getByRole("link")).toHaveCount(2);
   await expect(main(page).getByRole("link", { name: /^Cuentas/ })).toBeVisible();
   await section(page, "Para mirar").getByRole("link", { name: "Ana" }).click();
   await expect(page).toHaveURL(new RegExp(`/informes/${ana.userId}\\?desde=${date(5)}`));
@@ -61,7 +64,7 @@ test("administrador: ve a todos, entra al informe de esos días y conserva sus s
 test("observador: ve hoy y los informes, sin avisos", async ({ page }) => {
   const { viewer } = await setup("viewer");
   await enter(page, viewer);
-  await expect(section(page, "Hoy").getByRole("listitem")).toHaveCount(2);
+  await expect(section(page, "Equipo").getByRole("link")).toHaveCount(2);
   await expect(main(page).getByRole("link", { name: /^Informes/ })).toBeVisible();
   await expect(section(page, "Para mirar")).toHaveCount(0);
   await expect(main(page)).not.toContainText("Llegó después");

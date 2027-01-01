@@ -40,6 +40,7 @@ test("acepta todo lo que está claro y deja a la vista lo que no", async ({ page
   const { eva } = await setup();
   await enter(page, eva);
   await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Revisión" }).click();
+  await expect(page).toHaveURL("/revision");
   const link = main(page).getByRole("link", { name: /Ana/ });
   await expect(link).toContainText("5 días por revisar");
   await link.click();
@@ -92,7 +93,7 @@ test("confirma cuánto suma un día distinto y cambia uno normal; el pasante lo 
   await page.context().clearCookies();
   await enter(page, ana);
   await page.goto(`/asistencia?mes=${pastMonth}`);
-  await expect(main(page).getByRole("listitem").filter({ hasText: formatDay(date(9)) })).toContainText("Aceptado. Suma día completo");
+  await expect(main(page).getByRole("listitem").filter({ hasText: formatDay(date(9)) })).toContainText(/Aceptado.*Suma día completo/);
 });
 
 test("observa varios días con un motivo", async ({ page }) => {

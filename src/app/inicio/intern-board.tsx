@@ -41,8 +41,8 @@ export async function InternBoard({ userId, month }: { userId: string; month: st
           mode={{ kind: "own", since: calendar.since }} />
       </section>
       <section aria-label="Mi avance" className="grid gap-8 rounded-xl border bg-card p-4 sm:p-6 md:grid-cols-2">
-        <WeekBars weeks={weeks} />
-        <DayRing counts={counts} hours={acceptedHours} />
+        <WeekBars title="Mis horas por semana" weeks={weeks} />
+        <DayRing title="Cómo van mis días" counts={counts} hours={acceptedHours} />
       </section>
       <p>
         En toda tu pasantía llevas <strong>{calendar.total.hours} horas aceptadas</strong> en {days(calendar.total.days)}.{" "}
