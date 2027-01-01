@@ -71,6 +71,13 @@
       "when": 1798818559782,
       "tag": "0009_jornadas",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798819855485,
+      "tag": "0010_aviso",
+      "breakpoints": true
     }
   ]
 }

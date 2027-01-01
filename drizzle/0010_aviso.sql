@@ -1,0 +1,1 @@
+ALTER TABLE "user" ADD COLUMN "notice_seen_at" timestamp with time zone;

@@ -12,11 +12,11 @@ import { resetDb } from "../integration/helpers";
 
 export { db, resetDb };
 
-/** Crea una cuenta. Con `ready`, como si ya hubiera cambiado su clave temporal. */
+/** Crea una cuenta. Con `ready`, como si ya hubiera cambiado su clave temporal y leído el aviso. */
 export async function seedAccount(role: Role, name: string, { ready = true } = {}) {
   const email = `${name.toLowerCase().normalize("NFD").replace(/[^a-z]/g, "")}@ejemplo.test`;
   const { userId, temporaryPassword } = await createAccount(null, { name, email, role });
-  if (ready) await db.update(user).set({ mustChangePassword: false }).where(eq(user.id, userId));
+  if (ready) await db.update(user).set({ mustChangePassword: false, noticeSeenAt: new Date() }).where(eq(user.id, userId));
   return { userId, email, password: temporaryPassword };
 }
 

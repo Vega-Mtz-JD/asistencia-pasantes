@@ -2,17 +2,20 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AppShell, TopBar } from "@/components/app-shell";
 import { AlertList } from "@/components/alert-list";
+import { NoticeLink } from "@/components/notice-link";
 import { Sky } from "@/components/sky";
 import { TodayPanel } from "@/components/today-panel";
 import { addDays, laPazDate, laPazHour } from "@/lib/time";
 import { listAlerts } from "@/server/alerts";
 import { requireUser, type SessionUser } from "@/server/guard";
+import { needsNotice } from "@/server/notice";
 import { listReviewable } from "@/server/review";
 import { getTodayPanel } from "@/server/today";
 import { toQuery } from "@/app/informes/query";
 import { HOW_TO_SCAN } from "@/app/verificar/how-to-scan";
 import { loadHome } from "./home-state";
 import { MarkPanel } from "./mark-panel";
+import { NoticeCard } from "./notice-card";
 
 export const metadata: Metadata = { title: "Inicio" };
 
@@ -87,14 +90,15 @@ async function Overview({ user }: { user: SessionUser }) {
 }
 
 async function InternHome({ user }: { user: SessionUser }) {
-  const home = await loadHome(user.id);
+  const [home, unread] = await Promise.all([loadHome(user.id), needsNotice(user.id)]);
   return (
     <div className="relative isolate flex flex-1 flex-col overflow-hidden px-5 pt-4 pb-10 text-white sm:px-10">
       <Sky initialHour={laPazHour(new Date())} />
       <div className="mx-auto grid w-full max-w-[59rem] gap-8 sm:gap-12">
         <header><TopBar user={user} /></header>
         <main className="grid gap-5">
-          <h1 className="text-2xl font-medium">Hola, {user.name.split(" ")[0]}</h1>
+          <h1 id="saludo" tabIndex={-1} className="text-2xl font-medium outline-none">Hola, {user.name.split(" ")[0]}</h1>
+          {unread && <NoticeCard />}
           {home ? (
             <MarkPanel initial={home} />
           ) : (
@@ -102,6 +106,7 @@ async function InternHome({ user }: { user: SessionUser }) {
               Faltan datos en tu cuenta. Pide al administrador que los complete.
             </p>
           )}
+          {!unread && <NoticeLink />}
         </main>
       </div>
     </div>

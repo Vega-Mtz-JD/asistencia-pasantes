@@ -28,6 +28,8 @@ export const user = pgTable("user", {
   role: roleEnum("role").notNull(),
   active: boolean("active").notNull().default(true),
   mustChangePassword: boolean("must_change_password").notNull().default(true),
+  /** Cuándo leyó qué se guarda y quién lo ve. */
+  noticeSeenAt: at("notice_seen_at"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [check("user_email_normalized", sql`${t.email} = lower(btrim(${t.email}))`)]);

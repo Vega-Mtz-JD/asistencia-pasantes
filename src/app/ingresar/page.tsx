@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { NoticeLink } from "@/components/notice-link";
 import { Sky } from "@/components/sky";
 import { laPazHour } from "@/lib/time";
 import { auth } from "@/server/auth";
@@ -22,6 +23,7 @@ export default async function LoginPage() {
         Tu jornada, al día
       </h1>
       <LoginForm destination={destination} />
+      <NoticeLink />
     </main>
   );
 }
