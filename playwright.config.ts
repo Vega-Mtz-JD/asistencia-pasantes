@@ -10,13 +10,14 @@ const baseURL = "http://localhost:3100";
 
 export default defineConfig({
   testDir: "tests/e2e",
+  globalSetup: "./tests/e2e/global-setup.ts",
   workers: 1,
   reporter: "line",
   use: { baseURL, locale: "es-BO", trace: "retain-on-failure" },
   // Requiere `npm run build` antes: se prueba lo mismo que se publica.
   webServer: {
     command: "npx next start -p 3100",
-    url: baseURL,
+    url: `${baseURL}/ingresar`,
     reuseExistingServer: false,
     env: {
       DATABASE_URL: databaseUrl,

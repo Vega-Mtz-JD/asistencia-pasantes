@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+
 export default function Home() {
-  return <main>Asistencia de pasantes</main>;
+  redirect("/inicio");
 }

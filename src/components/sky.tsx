@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { css, HORIZON, mix, skyColors, veilColor, type RGB } from "@/lib/sky";
+import { css, HORIZON, mix, skyColors, veilColor, VEIL, type RGB } from "@/lib/sky";
 import { cn } from "@/lib/utils";
 
 // Puntos del Illimani: posición horizontal y altura, ambas de 0 a 1.
@@ -10,11 +10,19 @@ const ILLIMANI: [number, number][] = [
   [0.53, 0.98], [0.59, 0.8], [0.67, 0.9], [0.78, 0.52], [0.88, 0.4], [1, 0.28],
 ];
 
-// Posiciones fijas: el cielo debe verse igual en cada visita.
-const STARS = Array.from({ length: 130 }, (_, i) => ({
-  x: (i * 0.618034) % 1,
-  y: ((i * 0.414214) % 1) * 0.65,
-  phase: i % 7,
+// Al azar pero siempre iguales: el cielo no cambia entre visitas.
+function seeded(seed: number) {
+  return () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+}
+const random = seeded(3640);
+const STARS = Array.from({ length: 130 }, () => ({
+  x: random(),
+  y: random() * 0.65,
+  size: 1 + random() * 1.4,
+  phase: random() * 6,
 }));
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
@@ -37,14 +45,24 @@ function paint(
   if (night > 0)
     for (const star of STARS) {
       ctx.fillStyle = `rgba(255, 255, 255, ${night * (0.55 + 0.4 * Math.sin(seconds + star.phase))})`;
-      ctx.fillRect(star.x * w, star.y * h, 2, 2);
+      ctx.fillRect(star.x * w, star.y * h, star.size, star.size);
     }
 
-  // El sol cruza de este a oeste entre las 6:00 y las 18:36.
+  // El velo oscurece la zona del texto y se desvanece antes de la montaña.
+  const veil = ctx.createLinearGradient(0, 0, 0, h);
+  veil.addColorStop(0, veilColor(VEIL));
+  veil.addColorStop(0.5, veilColor(VEIL));
+  veil.addColorStop(0.72, veilColor(0));
+  ctx.fillStyle = veil;
+  ctx.fillRect(0, 0, w, h);
+
+  // El sol sale a las 6:00 y se pone a las 18:36. Recorre la zona sin texto:
+  // la mitad derecha en pantallas anchas y la parte baja en las angostas.
   const day = (hour - 6) / 12.6;
   if (day > -0.05 && day < 1.05) {
-    const x = w * (0.08 + 0.84 * day);
-    const y = h * (0.82 - 0.68 * Math.sin(Math.PI * clamp(day)));
+    const narrow = w < 640;
+    const x = w * (narrow ? 0.08 + 0.84 * day : 0.5 + 0.44 * day);
+    const y = h * (0.82 - (narrow ? 0.18 : 0.62) * Math.sin(Math.PI * clamp(day)));
     const sun = ctx.createRadialGradient(x, y, 0, x, y, Math.max(w, h) * 0.34);
     sun.addColorStop(0, "rgba(255, 250, 235, 1)");
     sun.addColorStop(0.06, "rgba(255, 214, 170, 0.5)");
@@ -57,7 +75,8 @@ function paint(
   }
 
   const base = h * 0.98;
-  const height = h * 0.36;
+  // En pantallas angostas se baja, para que la montaña no quede puntiaguda.
+  const height = Math.min(h * 0.36, w * 0.5);
   const white: RGB = [255, 255, 255];
   const snow = ctx.createLinearGradient(0, base - height, 0, base);
   snow.addColorStop(0, css(mix(white, bottom, 0.15 + night * 0.5)));
@@ -71,10 +90,6 @@ function paint(
   ctx.closePath();
   ctx.fillStyle = snow;
   ctx.fill();
-
-  // El velo va detrás del texto y por delante de la nieve.
-  ctx.fillStyle = veilColor;
-  ctx.fillRect(0, 0, w, h);
 
   ctx.beginPath();
   ctx.moveTo(0, h);

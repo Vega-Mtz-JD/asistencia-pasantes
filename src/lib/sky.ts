@@ -27,7 +27,7 @@ export const mix = (a: RGB, b: RGB, t: number): RGB => [
 export const css = (color: RGB, alpha = 1) =>
   `rgba(${color.map(Math.round).join(", ")}, ${alpha})`;
 
-export const veilColor = css(NIGHT, VEIL);
+export const veilColor = (alpha: number) => css(NIGHT, alpha);
 
 export function skyColors(hour: number): { top: RGB; bottom: RGB } {
   const last = STOPS[STOPS.length - 1];

@@ -1,4 +1,4 @@
-import "./env";
+import "./env.mts";
 import { migrateDatabase } from "@/db/migrate";
 
 const url = process.env.DATABASE_URL_DIRECT || process.env.DATABASE_URL;
