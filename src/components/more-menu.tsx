@@ -15,7 +15,7 @@ export function MoreMenu({ className, children }: { className: string; children:
       <div ref={panel} id="mas" popover="auto" role="region" aria-label="Más opciones"
         // Al elegir un destino la página cambia sin recargar: hay que cerrarlo.
         onClick={(event) => { if ((event.target as Element).closest("a")) panel.current?.hidePopover(); }}
-        className="inset-x-3 top-auto bottom-[calc(5rem+env(safe-area-inset-bottom))] m-0 w-auto max-w-none rounded-xl border bg-card p-3 text-card-foreground shadow-xl backdrop:bg-[#0b1130]/50">
+        className="inset-x-3 top-auto bottom-[calc(5rem+env(safe-area-inset-bottom))] m-0 max-h-[calc(100dvh-6rem-env(safe-area-inset-bottom))] w-auto max-w-none overflow-y-auto rounded-xl border bg-card p-3 text-card-foreground shadow-xl backdrop:bg-[#0b1130]/50">
         {children}
       </div>
     </>

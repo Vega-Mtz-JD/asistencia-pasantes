@@ -41,10 +41,11 @@ export function Mountain({ hour, weather = "clear", place, children }: {
   /** Hora de La Paz según el servidor, de 0 a 24. */
   hour: number;
   weather?: Weather;
-  /** La franja de las pantallas de trabajo no se mueve. */
-  place: "home" | "login" | "strip";
+  /** Solo el inicio y el ingreso se mueven. */
+  place: "home" | "login" | "strip" | "message";
   children?: React.ReactNode;
 }) {
+  const moves = place === "home" || place === "login";
   const root = useRef<HTMLDivElement>(null);
   const sky = useRef<HTMLDivElement>(null);
   const behind = useRef<HTMLDivElement>(null);
@@ -74,7 +75,7 @@ export function Mountain({ hour, weather = "clear", place, children }: {
   }, [current]);
 
   useEffect(() => {
-    if (place === "strip") return;
+    if (!moves) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
     const aim = { x: 0, y: 0 }, at = { x: 0, y: 0 };
@@ -112,7 +113,7 @@ export function Mountain({ hour, weather = "clear", place, children }: {
       window.removeEventListener("scroll", wake);
       still.removeEventListener("change", onPreference);
     };
-  }, [place]);
+  }, [moves]);
 
   const { gradient, veil } = SCENE[current];
   const photos = (layer: "sky" | "front") =>
@@ -128,7 +129,7 @@ export function Mountain({ hour, weather = "clear", place, children }: {
       {children && <div ref={behind} className="mountain-layer">{children}</div>}
       <div ref={front} className="mountain-layer pointer-events-none" aria-hidden="true">
         {photos("front")}
-        {current === "noche" && place !== "strip" && (
+        {current === "noche" && moves && (
           <div className="mountain-lights">
             {LIGHTS.map(([x, y], i) => (
               <span key={x} style={{ "--x": x, top: `${y * 100}%`, animationDelay: `${i * -1.7}s` } as React.CSSProperties} />
@@ -136,7 +137,7 @@ export function Mountain({ hour, weather = "clear", place, children }: {
           </div>
         )}
       </div>
-      {weather === "rain" && place !== "strip" && <Rain />}
+      {weather === "rain" && moves && <Rain />}
       <div className="mountain-shade pointer-events-none" aria-hidden="true" />
     </div>
   );

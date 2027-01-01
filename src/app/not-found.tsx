@@ -9,7 +9,7 @@ export default async function NotFound() {
   await connection();
   return (
     <MessagePage title="No encontramos esa página" hour={laPazHour(new Date())}>
-      <p className="text-lg">Puede que la dirección esté mal escrita o que ya no exista.</p>
+      <p data-on-photo="" className="text-lg">Puede que la dirección esté mal escrita o que ya no exista.</p>
       <Link href="/inicio" className={buttonVariants({ variant: "sun", className: "h-12 w-fit px-6 text-base" })}>Volver al inicio</Link>
     </MessagePage>
   );

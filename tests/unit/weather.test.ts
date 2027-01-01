@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-const body = (weather_code: unknown) => ({ current: { weather_code } });
+const body = (weather_code: unknown, hoursOld = 0) => ({ current: { weather_code, time: Math.floor(Date.now() / 1000) - hoursOld * 3600 } });
 /** El módulo recuerda la última falla: cada prueba comienza con uno nuevo. */
 const load = async () => {
   vi.resetModules();
@@ -27,11 +27,18 @@ test.each([
 test.each([null, "x", {}, { current: null }])("una respuesta rara es cielo despejado: %j", async (strange) =>
   expect((await load()).readWeather(strange)).toBe("clear"));
 
+test("un clima de hace más de una hora ya no vale: la caché lo repite si el servicio cae", async () => {
+  const { readWeather } = await load();
+  expect(readWeather(body(61, 0.9))).toBe("rain");
+  expect(readWeather(body(61, 1.5))).toBe("clear");
+  expect(readWeather({ current: { weather_code: 61 } })).toBe("clear");
+});
+
 test("pregunta por el centro de La Paz, sin datos de nadie, y guarda la respuesta media hora", async () => {
   const spy = stub(async () => Response.json(body(61)));
   expect(await (await load()).getWeather()).toBe("rain");
   const [url, init] = spy.mock.calls[0];
-  expect(url).toBe("https://api.open-meteo.com/v1/forecast?latitude=-16.5&longitude=-68.15&current=weather_code");
+  expect(url).toBe("https://api.open-meteo.com/v1/forecast?latitude=-16.5&longitude=-68.15&current=weather_code&timeformat=unixtime");
   expect(init).toMatchObject({ next: { revalidate: 1800 } });
 });
 

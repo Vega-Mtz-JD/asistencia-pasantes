@@ -88,6 +88,10 @@
   .mountain[data-place="strip"] .mountain-shade {
     background: linear-gradient(90deg, #0b1130e0, #0b1130b3 55%, #0b113033);
   }
+  /* El título va abajo y ocupa más en el celular. */
+  .mountain[data-place="message"] .mountain-shade {
+    background: linear-gradient(#0b113000 25%, #0b1130e6 60%);
+  }
   .mountain-new {
     animation: mountain-in 1s ease-out;
   }
@@ -132,6 +136,9 @@
     .mountain[data-place="login"] {
       --cx: 52cqw;
       --cy: 58cqh;
+    }
+    .mountain[data-place="message"] {
+      --cy: 24cqh;
     }
     .mountain[data-place="strip"] {
       --cx: 74cqw;

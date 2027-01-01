@@ -107,3 +107,10 @@ test("los tramos de hoy no cuentan una marca anulada, y un inactivo conserva su 
   expect((await getTeam(admin, on(10))).people.map((person) => person.name)).toEqual(["Luis"]);
   expect((await getTeamCalendar(admin, ana, "2027-01", on(10)))?.name).toBe("Ana");
 });
+
+test("si el mes comenzó esta semana, también trae los días desde el lunes, sin sumar sus horas", async () => {
+  const { admin } = await setup();
+  const { people } = await getTeam(admin, on(2, "10:00"));
+  expect(people[0].month.slice(0, 5).map(({ date }) => date)).toEqual(["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01"]);
+  expect(people[0].acceptedHours).toBe(0);
+});

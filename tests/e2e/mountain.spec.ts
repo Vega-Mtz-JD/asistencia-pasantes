@@ -82,7 +82,9 @@ async function contrastBehind(page: Page, text: Locator) {
   return 1.05 / (all[Math.floor(all.length * 0.98)] + 0.05);
 }
 
-for (const [name, size] of Object.entries({ laptop, phone })) for (const screen of ["ingreso", "pasante", "equipo"] as const)
+const tablet = { width: 768, height: 1024 };
+const SCREENS = ["ingreso", "pasante", "llegada", "equipo", "error"] as const;
+for (const [name, size] of Object.entries({ laptop, tablet, phone })) for (const screen of SCREENS)
   test(`el texto sobre la foto se lee con todos los fondos (${screen}, ${name})`, async ({ page }) => {
     await resetDb();
     await page.setViewportSize(size);
@@ -112,6 +114,17 @@ for (const [name, size] of Object.entries({ laptop, phone })) for (const screen 
     };
     if (screen === "ingreso") return check("/ingresar");
     const ana = await seedIntern("Ana");
+    if (screen === "error") {
+      await enter(page, ana);
+      return check("/no-existe");
+    }
+    if (screen === "llegada") {
+      await enter(page, ana);
+      await page.getByRole("button", { name: "Llegué" }).click();
+      await expect(page.getByRole("button", { name: "Me voy" })).toBeEnabled();
+      await expect(page.locator("[data-on-photo]").filter({ hasText: "Llegaste" })).toBeVisible();
+      return check("/inicio");
+    }
     if (screen === "pasante") {
       await enter(page, ana);
       await expectNoSidewaysScroll(page);

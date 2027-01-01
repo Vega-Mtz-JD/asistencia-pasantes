@@ -64,7 +64,7 @@ export async function getTeam(viewerId: string, now = new Date()): Promise<Team>
     const days = calendars.get(person.internId)!;
     return {
       ...person, today: state,
-      month: days.filter(({ date }) => date >= first).map(({ date, state }) => ({ date, state })),
+      month: days.map(({ date, state }) => ({ date, state })),
       segments: days.find(({ date }) => date === today)!.segments,
       acceptedHours: days.reduce((sum, day) => sum + (day.date >= first && day.date <= today ? hoursOf(day.halfDays ?? 0) : 0), 0),
       toReview: openOf.get(person.internId) ?? 0,

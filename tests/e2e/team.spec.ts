@@ -114,3 +114,30 @@ test("con 40 pasantes la página no se desplaza a los lados ni se hace intermina
     await expectNoSidewaysScroll(page);
   }
 });
+
+test("con todos los días del mes y nombres largos, la página no se mueve hacia los costados", async ({ page }) => {
+  await seedIntern("Maximiliana Fernandez Villavicencio");
+  await enter(page, await seedAccount("admin", "Eva"));
+  const days = await main(page).getByRole("table").evaluate((table: HTMLTableElement) => {
+    // Un mes usado de lunes a domingo, sin depender de qué día corre la prueba.
+    for (const row of table.rows) while (row.cells.length < 34) row.cells[4].after(row.cells[4].cloneNode(true));
+    for (const cell of table.querySelectorAll("thead th [aria-hidden]")) cell.textContent = "28";
+    return table.rows[0].cells.length;
+  });
+  expect(days).toBe(34);
+  for (const width of [768, 1024, 1100, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expectNoSidewaysScroll(page);
+  }
+});
+
+test("con el celular de costado, Más muestra todo lo suyo", async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 360 });
+  await enter(page, await seedAccount("admin", "Eva"));
+  await page.getByRole("button", { name: "Más" }).click();
+  const menu = page.getByRole("region", { name: "Más opciones" });
+  expect((await menu.boundingBox())!.y).toBeGreaterThanOrEqual(0);
+  await menu.getByRole("link", { name: "Créditos de las fotos" }).scrollIntoViewIfNeeded();
+  await menu.getByRole("link", { name: "Áreas" }).click();
+  await expect(page).toHaveURL("/admin/areas");
+});

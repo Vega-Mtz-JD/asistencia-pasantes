@@ -1,9 +1,11 @@
 import type { Weather } from "@/lib/scene";
 
 // El centro de La Paz, no la oficina. No se envía ningún dato de las personas.
-const ENDPOINT = "https://api.open-meteo.com/v1/forecast?latitude=-16.5&longitude=-68.15&current=weather_code";
+const ENDPOINT = "https://api.open-meteo.com/v1/forecast?latitude=-16.5&longitude=-68.15&current=weather_code&timeformat=unixtime";
 const PATIENCE = 800;
 const KEEP = 30 * 60;
+/** La caché repite lo último que supo si el servicio no responde: pasada una hora, ya no vale. */
+const FRESH = 60 * 60_000;
 /** Tras una falla no se insiste: cada página esperaría de nuevo. */
 const REST = 5 * 60_000;
 const FIXED: Weather[] = ["clear", "cloudy", "rain"];
@@ -12,8 +14,8 @@ let restUntil = 0;
 
 /** El clima según los códigos de la Organización Meteorológica Mundial. Lo que no entiende es despejado. */
 export function readWeather(body: unknown): Weather {
-  const code = (body as { current?: { weather_code?: unknown } | null } | null)?.current?.weather_code;
-  if (typeof code !== "number") return "clear";
+  const { weather_code: code, time } = (body as { current?: { weather_code?: unknown; time?: unknown } | null } | null)?.current ?? {};
+  if (typeof code !== "number" || typeof time !== "number" || Date.now() - time * 1000 > FRESH) return "clear";
   if (code === 3 || code === 45 || code === 48) return "cloudy";
   return code >= 51 && code <= 99 ? "rain" : "clear";
 }

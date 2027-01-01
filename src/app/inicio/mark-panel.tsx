@@ -160,8 +160,8 @@ export function MarkPanel({ initial, name, weather, notice }: {
             </div>
             {error && <p role="alert" className="rounded-lg bg-[#101a4a]/90 px-5 py-4">{error}</p>}
             {last && (
-              <div className="grid gap-2">
-                <p className="flex flex-wrap justify-between gap-x-4">
+              <div className="grid gap-2 max-xl:rounded-lg max-xl:bg-[#0b1130]/70 max-xl:px-4 max-xl:py-3">
+                <p data-on-photo="" className="flex flex-wrap justify-between gap-x-4">
                   <strong className="font-semibold">{last.kind === "in" ? "Llegaste" : "Saliste"} a las {last.time}</strong>
                   <span className="tabular-nums">{progress ? progress.label : `Hoy llevas ${formatDuration(worked)}`}</span>
                 </p>
@@ -170,7 +170,7 @@ export function MarkPanel({ initial, name, weather, notice }: {
                     <div aria-hidden="true" className="h-3 overflow-hidden rounded-full bg-white/35">
                       <div className="grow-in h-full rounded-full bg-white" style={{ width: `${progress.percent}%` }} />
                     </div>
-                    <p aria-hidden="true" className="flex justify-between text-sm tabular-nums">
+                    <p data-on-photo="" aria-hidden="true" className="flex justify-between text-sm tabular-nums">
                       <span>{home.schedule[0].startTime}</span><span>{home.schedule.at(-1)!.endTime}</span>
                     </p>
                   </>

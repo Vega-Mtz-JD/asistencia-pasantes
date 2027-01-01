@@ -1,4 +1,4 @@
-import { timelineHours } from "@/lib/matrix";
+import { timelineHours, timelineLabels } from "@/lib/matrix";
 import { minutesOf } from "@/lib/workday";
 import type { TeamPerson } from "@/server/team";
 
@@ -31,7 +31,6 @@ export function TodayLine({ people, now }: { people: TeamPerson[]; /** HH:MM */ 
       ))}
     </ul>
   );
-  const middle = Math.round((from + to) / 2);
   return (
     <section aria-labelledby="hoy" className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4">
       <h2 id="hoy" className="text-2xl font-semibold">Hoy</h2>
@@ -39,7 +38,7 @@ export function TodayLine({ people, now }: { people: TeamPerson[]; /** HH:MM */ 
         <>
           {list(shown.slice(0, SHOWN))}
           <p aria-hidden="true" className="relative flex justify-between text-sm text-muted-foreground tabular-nums">
-            {[from, middle, to].map((hour) => <span key={hour}>{String(hour).padStart(2, "0")}:00</span>)}
+            {timelineLabels(from, to).map((label) => <span key={label}>{label}</span>)}
           </p>
           {shown.length > SHOWN && (
             <details>
