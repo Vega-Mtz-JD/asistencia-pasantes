@@ -4,6 +4,7 @@ import { AppShell, TopBar } from "@/components/app-shell";
 import { Sky } from "@/components/sky";
 import { laPazHour } from "@/lib/time";
 import { requireUser, type SessionUser } from "@/server/guard";
+import { HOW_TO_SCAN } from "@/app/verificar/how-to-scan";
 import { loadHome } from "./home-state";
 import { MarkPanel } from "./mark-panel";
 
@@ -34,7 +35,9 @@ export default async function HomePage() {
         </ul>
       ) : (
         <p className="max-w-prose text-lg">
-          Tu cuenta está lista. Aquí aparecerán tus opciones de asistencia.
+          {user.role === "viewer"
+            ? "Tu cuenta está lista. Aquí aparecerán tus opciones de asistencia."
+            : HOW_TO_SCAN}
         </p>
       )}
     </AppShell>

@@ -40,7 +40,7 @@ describe("marcar", () => {
     const ana = await makeIntern();
     expect(await getToday(ana, at("08:00:00"))).toEqual({ next: "in", marks: [], description: null });
     const arrival = await send(ana, "in", at("08:02:10"));
-    expect(arrival).toEqual({ kind: "in", at: at("08:02:10"), location: null, officeNetwork: null, requestId: expect.any(String) });
+    expect(arrival).toEqual({ kind: "in", at: at("08:02:10"), location: null, officeNetwork: null, requestId: expect.any(String), verifiedBy: [] });
     expect(await getToday(ana, at("08:03:00"))).toMatchObject({ next: "out", marks: [arrival] });
     await send(ana, "out", at("12:00:00"));
     expect((await getToday(ana, at("12:00:01")))?.next).toBe("in");

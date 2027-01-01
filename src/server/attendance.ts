@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, lte } from "drizzle-orm";
+import { and, asc, eq, gte, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, type Db, type Tx } from "@/db";
 import { holidays, interns, marks, user, workdays } from "@/db/schema";
@@ -16,11 +16,18 @@ export type MarkView = Mark & {
   officeNetwork: boolean | null;
   /** Deja que el celular reconozca una marca cuya respuesta se perdió. */
   requestId: string;
+  /** Nombres de quienes la confirmaron, en orden. */
+  verifiedBy: string[];
 };
 
 const view = {
   kind: marks.kind, at: marks.markedAt, location: marks.location, officeNetwork: marks.officeNetwork,
   requestId: marks.requestId,
+  // Nombres completos a mano: Drizzle los acorta y dentro de la subconsulta serían ambiguos.
+  verifiedBy: sql<string[]>`array(
+    select "user".name from verifications join "user" on "user".id = verifications.verifier_id
+    where verifications.mark_id = "marks"."id" order by verifications.verified_at
+  )`,
 };
 
 const RELOAD = "Recarga la página e intenta de nuevo.";
@@ -35,7 +42,7 @@ const positionInput = z.object({
   accuracy: z.number().min(0),
 });
 
-const marksOf = (from: Db | Tx, internId: string, date: string): Promise<MarkView[]> =>
+export const marksOf = (from: Db | Tx, internId: string, date: string): Promise<MarkView[]> =>
   from
     .select(view)
     .from(marks)

@@ -2,6 +2,7 @@ import { countsHours, type ReviewStatus } from "./day";
 import { laPazTime } from "./time";
 
 export const MARK_KINDS = ["in", "out"] as const;
+export const KIND_LABELS = { in: "Llegada", out: "Salida" } as const;
 export type MarkKind = (typeof MARK_KINDS)[number];
 export type Mark = { kind: MarkKind; at: Date };
 

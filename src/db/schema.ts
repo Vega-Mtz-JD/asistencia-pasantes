@@ -173,6 +173,14 @@ export const marks = pgTable("marks", {
   requestId: text("request_id").notNull().unique(),
 }, (t) => [index("mark_workday").on(t.workdayId, t.markedAt)]);
 
+/** Alguien vio al pasante después de esa marca. */
+export const verifications = pgTable("verifications", {
+  id: id(),
+  markId: text("mark_id").notNull().references(() => marks.id),
+  verifierId: text("verifier_id").notNull().references(() => user.id),
+  verifiedAt: at("verified_at").notNull(),
+}, (t) => [uniqueIndex("verification_once").on(t.markId, t.verifierId)]);
+
 /** Solo inserciones: un trigger de la migración rechaza cambios y borrados. */
 export const auditLogs = pgTable("audit_logs", {
   id: id(),

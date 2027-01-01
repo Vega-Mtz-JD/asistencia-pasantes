@@ -7,12 +7,11 @@ import { locate } from "@/lib/locate";
 import { LOCATION_LABELS } from "@/lib/location";
 import { newRequestId } from "@/lib/request-id";
 import { laPazDate, laPazTime } from "@/lib/time";
-import { formatDuration, type MarkKind } from "@/lib/workday";
+import { formatDuration, KIND_LABELS, type MarkKind } from "@/lib/workday";
 import type { ActionResult } from "@/server/action";
 import { DescriptionForm } from "./description-form";
 import type { HomeState, ShownMark } from "./home-state";
 
-const KIND_LABELS: Record<MarkKind, string> = { in: "Llegada", out: "Salida" };
 const LOST = "No pudimos confirmar tu marca. Toca de nuevo: no se duplicará.";
 
 const URL = "/api/marcas";
@@ -171,6 +170,9 @@ export function MarkPanel({ initial }: { initial: HomeState }) {
                   <span className="w-20 font-medium">{KIND_LABELS[mark.kind]}</span>
                   <span className="text-lg tabular-nums">{mark.time}</span>
                   <span className="text-white/80">{placeOf(mark)}</span>
+                  {mark.verifiedBy.length > 0 && (
+                    <span className="text-[#ffd68a]">verificó {mark.verifiedBy.join(", ")}</span>
+                  )}
                 </li>
               ))}
             </ul>
