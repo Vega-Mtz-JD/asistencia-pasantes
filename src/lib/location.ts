@@ -54,3 +54,8 @@ export function parseCoordinates(text: string): Point | null {
   const [latitude, longitude] = [Number(match[1]), Number(match[2])];
   return Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 ? { latitude, longitude } : null;
 }
+
+/** Lo que se sabe del lugar de una marca: "en oficina, red de oficina". Vacío si nada. */
+export const describePlace = (mark: { location: LocationResult | null; officeNetwork: boolean | null }): string =>
+  [mark.location && LOCATION_LABELS[mark.location], mark.officeNetwork && "red de oficina"]
+    .filter(Boolean).join(", ");

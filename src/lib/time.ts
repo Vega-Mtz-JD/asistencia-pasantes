@@ -41,3 +41,9 @@ export function addDays(date: string, days: number): string {
 
 /** Día de la semana de una fecha AAAA-MM-DD: 1 es lunes y 7 es domingo. */
 export const weekdayOf = (date: string): number => new Date(date).getUTCDay() || 7;
+
+// Las fechas solas se escriben en UTC para que no cambien de día.
+const dayParts = new Intl.DateTimeFormat("es-BO", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+
+/** AAAA-MM-DD como "viernes 8 de enero". */
+export const formatDay = (date: string): string => dayParts.format(new Date(date)).replace(",", "");

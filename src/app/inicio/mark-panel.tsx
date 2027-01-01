@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { locate } from "@/lib/locate";
-import { LOCATION_LABELS } from "@/lib/location";
+import { describePlace } from "@/lib/location";
 import { newRequestId } from "@/lib/request-id";
 import { laPazDate, laPazTime } from "@/lib/time";
 import { formatDuration, KIND_LABELS, type MarkKind } from "@/lib/workday";
@@ -30,9 +30,6 @@ async function call<T>(init?: RequestInit): Promise<T> {
   if (!response.ok) throw new Error(`${URL}: ${response.status}`);
   return response.json() as Promise<T>;
 }
-
-const placeOf = ({ location, officeNetwork }: ShownMark) =>
-  [location && LOCATION_LABELS[location], officeNetwork && "red de oficina"].filter(Boolean).join(", ");
 
 const noSubscription = () => () => {};
 
@@ -169,7 +166,7 @@ export function MarkPanel({ initial }: { initial: HomeState }) {
                 <li key={i} className="flex flex-wrap items-baseline gap-x-4 py-2.5 first:pt-0">
                   <span className="w-20 font-medium">{KIND_LABELS[mark.kind]}</span>
                   <span className="text-lg tabular-nums">{mark.time}</span>
-                  <span className="text-white/80">{placeOf(mark)}</span>
+                  <span className="text-white/80">{describePlace(mark)}</span>
                   {mark.verifiedBy.length > 0 && (
                     <span className="text-[#ffd68a]">verificó {mark.verifiedBy.join(", ")}</span>
                   )}
@@ -196,7 +193,7 @@ export function MarkPanel({ initial }: { initial: HomeState }) {
 
 function Confirmation({ mark }: { mark: ShownMark }) {
   const still = useReducedMotion();
-  const place = placeOf(mark);
+  const place = describePlace(mark);
   return (
     <motion.div
       initial={{ opacity: 0, y: still ? 0 : 14 }}

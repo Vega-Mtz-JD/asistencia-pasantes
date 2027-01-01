@@ -9,6 +9,10 @@ export type Mark = { kind: MarkKind; at: Date };
 /** De una llegada a su salida. `end` es null si la salida no se marcó. */
 export type Segment = { start: string; end: string | null; minutes: number | null };
 
+/** "08:00 a 12:00", o "08:00 sin salida". */
+export const describeSegment = ({ start, end }: Pick<Segment, "start" | "end">): string =>
+  end ? `${start} a ${end}` : `${start} sin salida`;
+
 const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 
 /** Une cada llegada con su salida. Recibe las marcas de un día, en orden. */

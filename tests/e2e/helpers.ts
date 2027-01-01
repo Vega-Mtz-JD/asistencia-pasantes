@@ -1,7 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { areas, interns, office, schedules, user } from "@/db/schema";
+import { areas, interns, marks, office, schedules, user, workdays } from "@/db/schema";
+import { addDays, laPazDate } from "@/lib/time";
 import type { Role } from "@/lib/roles";
 import { createAccount } from "@/server/accounts";
 import { resetDb } from "../integration/helpers";
@@ -53,3 +54,29 @@ export async function seedIntern(name: string) {
 
 export const OFFICE = { latitude: -16.5, longitude: -68.13 };
 export const seedOffice = () => db.insert(office).values({ ...OFFICE, radiusMeters: 100, networks: [] });
+
+/** El mes pasado completo, AAAA-MM: hoy puede ser día 1. */
+export const pastMonth = addDays(`${laPazDate(new Date()).slice(0, 7)}-01`, -1).slice(0, 7);
+
+/** Un día pasado con marcas que alternan llegada y salida. */
+export async function seedDay(
+  internId: string, date: string, times: string[], patch: Partial<typeof workdays.$inferInsert> = {},
+) {
+  const [day] = await db.insert(workdays).values({
+    internId, date, schedule: { toleranceMinutes: 15, blocks: [{ startTime: "08:00", endTime: "12:00" }] }, ...patch,
+  }).returning();
+  if (times.length)
+    await db.insert(marks).values(times.map((time, i) => ({
+      workdayId: day.id, kind: i % 2 ? ("out" as const) : ("in" as const),
+      markedAt: new Date(`${date}T${time}:00-04:00`), deviceId: "prueba", requestId: crypto.randomUUID(),
+    })));
+  return day;
+}
+
+/** Deja al pasante con solo los días que siembre la prueba. */
+export async function onlySeededDays(internId: string) {
+  await db.update(user).set({ createdAt: new Date("2025-01-01") }).where(eq(user.id, internId));
+  await db.update(interns)
+    .set({ startDate: "2025-01-01", syncedThrough: addDays(laPazDate(new Date()), -1) })
+    .where(eq(interns.userId, internId));
+}

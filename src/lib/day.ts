@@ -59,3 +59,22 @@ export function reviewedThrough(days: { date: string; status: ReviewStatus }[]):
 
 export const CORRECTION_STATUSES = ["pending", "accepted", "rejected"] as const;
 export type CorrectionStatus = (typeof CORRECTION_STATUSES)[number];
+
+/** Una corrección sin resolver puede cambiar las marcas: el día no se cierra hasta entonces. */
+export const awaitsCorrection = (day: { correction: { status: CorrectionStatus } | null }) =>
+  day.correction?.status === "pending";
+
+/** Si "Aceptar todo" cierra este día. */
+export const canAcceptAll = (day: {
+  status: ReviewStatus;
+  complete: boolean;
+  correction: { status: CorrectionStatus } | null;
+}) => day.status === "pending" && day.complete && !awaitsCorrection(day);
+
+export const DECISION_LABELS: Record<Decision, string> = {
+  accept: "Aceptar",
+  observe: "Observar",
+  absent: "No vino",
+  justify: "Justificado",
+  reopen: "Reabrir",
+};

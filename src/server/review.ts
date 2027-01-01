@@ -4,7 +4,7 @@ import { db, type Db, type Tx } from "@/db";
 import { areas, corrections, interns, reviews, user, workdays } from "@/db/schema";
 import type { Proposed } from "@/lib/correction";
 import {
-  allowedDecisions, countsHours, DECISION_RESULT, DECISIONS, isClosed, REASONS, reviewedThrough,
+  allowedDecisions, awaitsCorrection, canAcceptAll, countsHours, DECISION_RESULT, DECISIONS, isClosed, REASONS, reviewedThrough,
   type CorrectionStatus, type DaySchedule, type Decision, type Reason, type ReviewStatus,
 } from "@/lib/day";
 import { laPazDate } from "@/lib/time";
@@ -246,12 +246,6 @@ export async function acceptAll(
   });
 }
 
-const waits = (day: ReviewDay) => day.correction?.status === "pending";
-
-/** Si "Aceptar todo" cierra este día. */
-export const canAcceptAll = (day: ReviewDay) => 
-  day.status === "pending" && day.complete && !waits(day);
-
 /** Texto opcional de hasta 500 caracteres. Vacío es null. */
 export const note = z
   .string(RELOAD)
@@ -287,7 +281,7 @@ export async function decide(
     if (!versions.size) throw new UserError("Elige al menos un día.");
     if (days.length !== versions.size || days.some((day) => versions.get(day.id) !== day.version))
       throw new UserError(CHANGED);
-    if (days.some(waits)) throw new UserError("Resuelve primero la corrección de ese día.");
+    if (days.some(awaitsCorrection)) throw new UserError("Resuelve primero la corrección de ese día.");
     if (!days.every((day) => allowedDecisions(day.status, { hasMarks: day.marks.length > 0 }).includes(decision)))
       throw new UserError("Esa opción no corresponde a todos los días elegidos.");
     await record(tx, supervisorId, days, { decision, reason, comment }, now);

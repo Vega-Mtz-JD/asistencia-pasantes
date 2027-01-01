@@ -20,7 +20,7 @@ test("un funcionario verifica y el pasante lo ve", async ({ page, browser, baseU
   const ana = await seedIntern("Ana");
   await arrive(ana.userId);
   await enter(page, await seedAccount("staff", "Luis"));
-  await expect(page.getByText("Abre la cámara de tu celular y apunta al QR del pasante.")).toBeVisible();
+  await expect(page.getByText("Para verificar a un pasante, abre la cámara de tu celular y apunta a su QR.")).toBeVisible();
   await page.goto(createQr(ana.userId).url);
   const main = page.getByRole("main");
   await expect(main.getByText("Ana", { exact: true })).toBeVisible();
@@ -59,7 +59,7 @@ test("sin escaneo explica cómo hacerlo; con una cuenta desactivada lo dice", as
   const ana = await seedIntern("Ana");
   await enter(page, await seedAccount("staff", "Luis"));
   await page.goto("/verificar");
-  await expect(page.getByText("Abre la cámara de tu celular y apunta al QR del pasante.")).toBeVisible();
+  await expect(page.getByText("Para verificar a un pasante, abre la cámara de tu celular y apunta a su QR.")).toBeVisible();
   await db.update(user).set({ active: false }).where(eq(user.id, ana.userId));
   await page.goto(createQr(ana.userId).url);
   await expect(page.getByText("Esa cuenta no está activa o le faltan datos. Avisa al administrador.")).toBeVisible();

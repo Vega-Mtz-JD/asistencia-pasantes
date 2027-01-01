@@ -1,31 +1,22 @@
 import { expect, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { marks, user, workdays } from "@/db/schema";
+import { user } from "@/db/schema";
 import { laPazDate } from "@/lib/time";
-import { db, enter, expectNoSidewaysScroll, resetDb, seedAccount, seedIntern } from "./helpers";
+import { db, enter, expectNoSidewaysScroll, pastMonth, resetDb, seedAccount, seedDay, seedIntern } from "./helpers";
 
 test.beforeEach(resetDb);
 
 // Se usa el mes pasado completo: hoy puede ser día 1.
-const [year, month] = laPazDate(new Date()).split("-").map(Number);
-const past = new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 7);
+const past = pastMonth;
 const nameOf = (value: string) =>
   new Intl.DateTimeFormat("es-BO", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${value}-01`));
-
-async function seedDay(internId: string, date: string, ...times: string[]) {
-  const [day] = await db.insert(workdays).values({ internId, date, description: times.length > 1 ? "Ordené el archivo" : null }).returning();
-  await db.insert(marks).values(times.map((time, i) => ({
-    workdayId: day.id, kind: i % 2 ? ("out" as const) : ("in" as const),
-    markedAt: new Date(`${date}T${time}:00-04:00`), deviceId: "prueba", requestId: crypto.randomUUID(),
-  })));
-}
 
 test("el pasante ve sus días, sus horas y cambia de mes", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   const ana = await seedIntern("Ana");
   await db.update(user).set({ createdAt: new Date("2025-01-01") }).where(eq(user.id, ana.userId));
-  await seedDay(ana.userId, `${past}-10`, "08:02", "12:05", "14:00", "16:00");
-  await seedDay(ana.userId, `${past}-11`, "08:00");
+  await seedDay(ana.userId, `${past}-10`, ["08:02", "12:05", "14:00", "16:00"], { description: "Ordené el archivo" });
+  await seedDay(ana.userId, `${past}-11`, ["08:00"]);
   await enter(page, ana);
   await page.getByRole("link", { name: "Mi asistencia" }).click();
   await expect(page.getByRole("link", { name: "Mes siguiente" })).toHaveCount(0);

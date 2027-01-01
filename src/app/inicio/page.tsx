@@ -34,11 +34,21 @@ export default async function HomePage() {
           ))}
         </ul>
       ) : (
-        <p className="max-w-prose text-lg">
-          {user.role === "viewer"
-            ? "Tu cuenta está lista. Aquí aparecerán tus opciones de asistencia."
-            : HOW_TO_SCAN}
-        </p>
+        <div className="grid gap-6">
+          {user.role === "supervisor" && (
+            <Link href="/revision" className="grid gap-1 rounded-lg border px-5 py-5 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring">
+              <span className="text-lg font-semibold">Revisión</span>
+              <span className="text-muted-foreground">
+                Acepta los días acumulados de tus pasantes, o pregunta por los que tengan dudas.
+              </span>
+            </Link>
+          )}
+          <p className="max-w-prose text-lg">
+            {user.role === "viewer"
+              ? "Tu cuenta está lista. Aquí aparecerán tus opciones de asistencia."
+              : HOW_TO_SCAN}
+          </p>
+        </div>
       )}
     </AppShell>
   );
