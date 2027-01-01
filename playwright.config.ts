@@ -28,6 +28,8 @@ export default defineConfig({
       DATABASE_URL: databaseUrl,
       BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
       BETTER_AUTH_URL: baseURL,
+      // Las pruebas no salen a internet ni dependen de si llueve.
+      WEATHER: "off",
     },
   },
 });

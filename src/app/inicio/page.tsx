@@ -15,6 +15,7 @@ import { listReviewable } from "@/server/review";
 import { explainEmpty } from "@/server/scope";
 import { getTeam } from "@/server/team";
 import { listVerified } from "@/server/verifications";
+import { getWeather } from "@/server/weather";
 import { toQuery } from "@/app/informes/query";
 import { HOW_TO_SCAN } from "@/app/verificar/how-to-scan";
 import { loadHome } from "./home-state";
@@ -152,13 +153,13 @@ async function Overview({ user }: { user: SessionUser }) {
 }
 
 async function InternHome({ user, month }: { user: SessionUser; month: string }) {
-  const [home, unread] = await Promise.all([loadHome(user.id), needsNotice(user.id)]);
+  const [home, unread, weather] = await Promise.all([loadHome(user.id), needsNotice(user.id), getWeather()]);
   const notice = unread && <NoticeCard />;
   return (
     <AppShell user={user} hero={
       <main className="flex-1">
-        {home ? <MarkPanel initial={home} name={user.name} notice={notice} /> : (
-          <InternHero name={user.name} now={new Date().getTime()}>
+        {home ? <MarkPanel initial={home} name={user.name} weather={weather} notice={notice} /> : (
+          <InternHero name={user.name} now={new Date().getTime()} weather={weather}>
             <div className="grid max-w-xl gap-4">
               {notice}
               <p className="rounded-lg bg-[#101a4a]/90 px-5 py-4 text-lg">

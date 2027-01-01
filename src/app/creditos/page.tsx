@@ -22,6 +22,15 @@ export default function CreditsPage() {
         </p>
         <p>Los fondos modificados conservan la misma licencia, {LICENSE}.</p>
       </section>
+      <section className="grid max-w-prose gap-3">
+        <h2 className="text-2xl font-semibold">Clima</h2>
+        <p>
+          El fondo cambia con el clima de La Paz según{" "}
+          <a href="https://open-meteo.com/" className={link}>Open-Meteo</a>, con licencia{" "}
+          <a href="https://creativecommons.org/licenses/by/4.0/deed.es" className={link}>CC BY 4.0</a>.
+          Solo se le pregunta por la ciudad: no recibe ningún dato de las personas.
+        </p>
+      </section>
     </PublicPage>
   );
 }

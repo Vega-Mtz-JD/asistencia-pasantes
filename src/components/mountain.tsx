@@ -1,11 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Rain } from "@/components/rain";
 import { SCENE, sceneAt, type SceneId, type Weather } from "@/lib/scene";
 
 /** Debe coincidir con mountain.css. */
 const PHONE = "(width < 50rem)";
 const MINUTE = 60_000;
+/** Focos de la ciudad en la foto de la noche: parte del ancho y del alto. */
+const LIGHTS = [
+  [0.5542, 0.7112], [0.7208, 0.6156], [0.9078, 0.7407], [0.8156, 0.7189], [0.7146, 0.7723],
+  [0.6391, 0.7639], [0.262, 0.6978], [0.4953, 0.7934], [0.7797, 0.8089],
+];
 
 function Photo({ id, layer, fading }: { id: SceneId; layer: "sky" | "front"; fading: boolean }) {
   return (
@@ -120,7 +126,17 @@ export function Mountain({ hour, weather = "clear", place, children }: {
         <div className="mountain-top" />
       </div>
       {children && <div ref={behind} className="mountain-layer">{children}</div>}
-      <div ref={front} className="mountain-layer pointer-events-none" aria-hidden="true">{photos("front")}</div>
+      <div ref={front} className="mountain-layer pointer-events-none" aria-hidden="true">
+        {photos("front")}
+        {current === "noche" && place !== "strip" && (
+          <div className="mountain-lights">
+            {LIGHTS.map(([x, y], i) => (
+              <span key={x} style={{ "--x": x, top: `${y * 100}%`, animationDelay: `${i * -1.7}s` } as React.CSSProperties} />
+            ))}
+          </div>
+        )}
+      </div>
+      {weather === "rain" && place !== "strip" && <Rain />}
       <div className="mountain-shade pointer-events-none" aria-hidden="true" />
     </div>
   );

@@ -7,6 +7,7 @@ import { Mountain } from "@/components/mountain";
 import { formatDay, greetingAt, laPazDate, laPazHour } from "@/lib/time";
 import { auth } from "@/server/auth";
 import { landing } from "@/server/qr";
+import { getWeather } from "@/server/weather";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Ingresar" };
@@ -22,7 +23,9 @@ export default async function LoginPage() {
   return (
     <main className="grid flex-1 grid-rows-[minmax(17rem,44svh)_1fr] lg:grid-cols-[minmax(0,1fr)_28rem] lg:grid-rows-1">
       <div className="relative isolate flex flex-col justify-between overflow-hidden px-5 py-6 text-white sm:px-10 sm:py-10">
-        <Mountain place="login" hour={hour}><LiveClock now={now.getTime()} className="top-[21%] sm:top-[14%]" /></Mountain>
+        <Mountain place="login" hour={hour} weather={await getWeather()}>
+          <LiveClock now={now.getTime()} className="top-[21%] sm:top-[14%]" />
+        </Mountain>
         <p data-on-photo="" className="text-lg font-semibold [font-stretch:112%]">Asistencia de pasantes</p>
         <p data-on-photo="" className="w-fit text-lg first-letter:uppercase">{formatDay(laPazDate(now))}</p>
       </div>

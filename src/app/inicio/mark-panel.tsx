@@ -9,6 +9,7 @@ import { useServerClock } from "@/hooks/use-server-clock";
 import { locate } from "@/lib/locate";
 import { describePlace } from "@/lib/location";
 import { newRequestId } from "@/lib/request-id";
+import type { Weather } from "@/lib/scene";
 import { shiftProgress } from "@/lib/shift-progress";
 import { laPazDate, laPazTime } from "@/lib/time";
 import { formatDuration, KIND_LABELS, minutesOf, type MarkKind } from "@/lib/workday";
@@ -50,7 +51,12 @@ function minutesWorked({ minutes, marks, next, date }: HomeState, now: Date): nu
 }
 
 /** El encabezado del pasante con su botón para marcar, y debajo lo que marcó hoy. */
-export function MarkPanel({ initial, name, notice }: { initial: HomeState; name: string; notice: React.ReactNode }) {
+export function MarkPanel({ initial, name, weather, notice }: {
+  initial: HomeState;
+  name: string;
+  weather: Weather;
+  notice: React.ReactNode;
+}) {
   const router = useRouter();
   const [home, setHome] = useState(initial);
   const now = useServerClock(home.now);
@@ -144,7 +150,7 @@ export function MarkPanel({ initial, name, notice }: { initial: HomeState; name:
   const progress = shiftProgress(home.schedule, worked);
   return (
     <>
-      <InternHero name={name} now={home.now}>
+      <InternHero name={name} now={home.now} weather={weather}>
         <div className="grid items-end gap-x-10 gap-y-3.5 lg:grid-cols-[minmax(0,1fr)_16rem]">
           <div className="grid max-w-xl gap-3.5">
             {notice}

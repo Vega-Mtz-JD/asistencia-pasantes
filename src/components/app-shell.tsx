@@ -10,6 +10,7 @@ import { ROLE_LABELS, type Role } from "@/lib/roles";
 import { SCENE, sceneAt } from "@/lib/scene";
 import { laPazHour } from "@/lib/time";
 import type { SessionUser } from "@/server/guard";
+import { getWeather } from "@/server/weather";
 
 type Item = { href: string; label: string; icon: LucideIcon };
 const HOME: Item = { href: "/inicio", label: "Inicio", icon: House };
@@ -83,7 +84,7 @@ function Account({ user, className }: { user: SessionUser; className: string }) 
 }
 
 /** Marco de las pantallas privadas: menú al costado o abajo, encabezado y contenido. */
-export function AppShell({ user, title, summary, hero, children }: {
+export async function AppShell({ user, title, summary, hero, children }: {
   user: SessionUser;
   /** Título de la franja. */
   title?: string;
@@ -94,10 +95,11 @@ export function AppShell({ user, title, summary, hero, children }: {
   children?: React.ReactNode;
 }) {
   const hour = laPazHour(new Date());
+  const weather = await getWeather();
   // Con clave temporal solo puede cambiarla o salir.
   const menu = user.mustChangePassword ? [] : MENU[user.role];
   return (
-    <div data-shell="" style={{ "--tint": SCENE[sceneAt(hour)].tint } as React.CSSProperties}
+    <div data-shell="" style={{ "--tint": SCENE[sceneAt(hour, weather)].tint } as React.CSSProperties}
       className="flex flex-1 flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:grid lg:grid-cols-[14rem_minmax(0,1fr)] lg:pb-0 print:block print:pb-0">
       <div className="sticky top-0 hidden h-dvh flex-col gap-1 overflow-y-auto bg-(--tint) px-3.5 py-6 text-white transition-colors duration-1000 lg:flex print:hidden">
         <p className="px-3 pb-6 text-lg leading-tight font-semibold [font-stretch:112%]">Asistencia<br />de pasantes</p>
@@ -112,7 +114,7 @@ export function AppShell({ user, title, summary, hero, children }: {
       <div className="flex min-w-0 flex-1 flex-col">
         {hero ?? (
           <header className="relative isolate overflow-hidden px-5 pt-10 pb-10 text-white sm:px-10 sm:pt-14 print:hidden">
-            <Mountain place="strip" hour={hour} />
+            <Mountain place="strip" hour={hour} weather={weather} />
             <h1 data-on-photo="large" className="max-w-6xl text-3xl font-semibold text-balance break-words sm:text-4xl">{title}</h1>
             {summary}
           </header>
