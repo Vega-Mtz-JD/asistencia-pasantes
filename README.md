@@ -4,7 +4,7 @@ Sistema web para registrar la asistencia de pasantes. Reemplaza las fotos por Wh
 
 ![Pantalla de ingreso, con el Illimani de fondo](docs/capturas/ingreso.png)
 
-**Estado:** etapa 3 de 5. Los pasantes marcan su llegada y su salida, los funcionarios los verifican con un QR y el supervisor cierra los días acumulados. Los informes, las alertas y la vista del observador llegan en la etapa 4.
+**Estado:** etapa 4 de 5. Los pasantes marcan, los funcionarios los verifican con un QR, el supervisor cierra los días acumulados y cada responsable ve avisos e informes. Falta el piloto con pasantes reales.
 
 ## Cómo se marca
 
@@ -43,6 +43,29 @@ En el celular se puede instalar desde el menú del navegador, con **Agregar a pa
 
 Una corrección propone cómo debió quedar el día completo. Si se acepta, las marcas originales se guardan anuladas y el día dice **Corregido**.
 
+## Avisos e informes
+
+![Inicio del administrador: quién llegó hoy y qué conviene mirar](docs/capturas/inicio.png)
+
+**Hoy** dice quién llegó, quién se fue y a quién se espera. **Para mirar** reúne pistas de los días sin cerrar: sin registro, sin salida, lejos de la oficina, atrasos, un mismo celular usado por dos pasantes y días que esperan revisión hace más de una semana. Al revisar el día, el aviso se va.
+
+![Informe de un mes, con descarga en PDF y Excel](docs/capturas/informes.png)
+
+| Quién | Ve |
+|---|---|
+| Administrador | Hoy, avisos e informes de todos |
+| Supervisor | Lo mismo, de sus asignados, y decide en **Revisión** |
+| Observador | Hoy e informes de sus asignados, sin decidir |
+
+Cómo se cuenta:
+
+- **Sin registro no es una falta.** Solo es **No vino** si un supervisor cerró el día así.
+- **Atraso:** la primera llegada pasa la hora de entrada más la tolerancia. Los minutos se cuentan desde la hora de entrada.
+- **Diferencia:** horas hechas menos horas del horario, solo en días revisados. Un día justificado no debe horas.
+- Las horas aceptadas y las que faltan revisar van siempre separadas, y el día de hoy no entra.
+
+El PDF de un pasante trae sus días y un espacio para firma y sello. El Excel trae un resumen y una fila por día.
+
 ## Ejecutarlo
 
 Necesitas Node.js 22 y Docker.
@@ -69,6 +92,8 @@ Abre http://localhost:3000 e ingresa con la contraseña temporal que mostró el 
 | Tailwind CSS y shadcn/ui | Diseño parejo en celular y PC |
 | Motion | La confirmación al marcar, sin hacer esperar |
 | qr | Dibuja el código QR, sin dependencias |
+| pdfmake | PDF con tablas largas: 2000 filas en cerca de un segundo |
+| write-excel-file | Excel con fechas y horas que se pueden sumar |
 | Vitest y Playwright | Prueban las reglas y los recorridos en un navegador real |
 
 ## Decisiones
@@ -80,6 +105,9 @@ Abre http://localhost:3000 e ingresa con la contraseña temporal que mostró el 
 - **El QR no se guarda en la base:** es un texto firmado (HMAC) con la hora. Alterarlo rompe la firma.
 - **Nadie aprueba lo que no vio:** cada día tiene una versión. Si cambió mientras el supervisor lo miraba, no se cierra.
 - **Un horario nuevo no cambia el pasado:** cada día guarda el horario que regía.
+- **Un solo cálculo para todo:** la pantalla, el PDF y el Excel usan la misma función (`src/lib/report.ts`), así que no pueden dar números distintos.
+- **Los avisos no se guardan:** se calculan al abrir, y no hace falta un botón para descartarlos.
+- **Los archivos no quedan en el servidor:** se generan al pedirlos.
 - **El cielo sigue la hora de La Paz,** y una prueba asegura que el texto se lea a cualquier hora.
 
 ## Pruebas

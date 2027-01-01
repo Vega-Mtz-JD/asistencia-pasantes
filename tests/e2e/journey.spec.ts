@@ -65,6 +65,18 @@ test("de la marca a la aceptación", async ({ browser, baseURL }) => {
   await expect(intern.getByText("Aceptado")).toBeVisible();
   await expect(intern.getByText("08:00 a 12:30")).toBeVisible();
   await expect(intern.getByText("(4 h 30 min)")).toBeVisible();
+  // Quien observa ve las mismas horas en el informe y puede descargarlo.
+  const oto = await seedAccount("viewer", "Oto");
+  await db.insert(assignments).values({ assigneeId: oto.userId, internId: ana.userId });
+  const viewer = await open(oto);
+  await viewer.getByRole("main").getByRole("link", { name: /^Informes/ }).click();
+  await viewer.getByRole("main").getByRole("link", { name: "Ana" }).filter({ visible: true }).click();
+  await expect(viewer.getByText("08:00 a 12:30")).toBeVisible();
+  await expect(viewer.getByRole("definition").filter({ hasText: "4 h 30 min" })).toHaveCount(2);
+  const download = viewer.waitForEvent("download");
+  await viewer.getByRole("link", { name: "Descargar PDF" }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.pdf$/);
+
   // La marca original, con su verificación, sigue siendo la misma.
   expect(await db.select().from(verifications)).toHaveLength(1);
   expect((await db.select().from(marks)).filter((mark) => mark.voidedBy)).toHaveLength(0);

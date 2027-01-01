@@ -71,11 +71,19 @@ Para probar la verificación y la revisión necesitas varias cuentas abiertas a 
 3. Como **supervisor**, abre **Revisión**. Solo muestra días que ya terminaron, así que el día de hoy aparece mañana.
 4. Como **pasante**, abre **Mi asistencia**, entra a un día anterior y toca **Corregir las horas**. Solo se puede desde el día en que se creó la cuenta.
 
-La cámara no puede abrir el QR de tu laptop: su dirección dice `localhost`, que en el celular es el propio celular. Para escanear de verdad hay que publicar.
+La cámara no puede abrir el QR de tu laptop: su dirección dice `localhost`, que en el celular es el propio celular.
 
-Desde un celular todavía no se puede probar: primero hay que publicar el sistema con HTTPS. Los pasos están en [despliegue.md](despliegue.md).
+Desde un celular prueba la página publicada: https://asistencia-pasantes.vercel.app. Tiene su propia base, distinta de la de tu laptop.
 
 **Al incorporar a un pasante de verdad:** las faltas se cuentan desde que completas su área y su horario. Si le entregas la contraseña días después, pon en **Inicio de la pasantía** su primer día real.
+
+### Sacar un informe
+
+1. Como administrador, supervisor u observador, abre **Informes**.
+2. Elige las fechas o toca el nombre de un mes. Puedes filtrar por área o por pasante.
+3. Toca **Descargar PDF** o **Descargar Excel**. Para el PDF con el detalle por día y el espacio para firmar, abre primero a la persona.
+
+El informe llega hasta ayer. **Cómo se cuenta**, al final de la página, explica cada columna.
 
 ## Continuar programando
 
@@ -109,15 +117,16 @@ npm run test:integration
 npm run build && npm run test:e2e
 ```
 
-Para seguir con Claude, abre esta misma sesión en la aplicación y escribe qué quieres hacer, por ejemplo: *"Planeemos la etapa 4"*.
+Para seguir con Claude, abre esta misma sesión en la aplicación y escribe qué quieres hacer, por ejemplo: *"Preparemos el piloto"*.
 
 ### En qué quedamos (1 de enero de 2027)
 
 - **Etapa 1**, cuentas, áreas y horarios: terminada, en la rama `main`.
 - **Etapa 2**, marcar e historial: terminada, en la rama `main`.
 - **Etapa 3**, QR, verificación, revisión del supervisor y correcciones: terminada, en la rama `main`.
+- **Etapa 4**, informes, avisos y observador: programada en la rama `etapa-4`. Falta unirla a `main`.
 - **GitHub:** el código está en https://github.com/Vega-Mtz-JD/asistencia-pasantes y es público.
-- **Publicación:** faltan las cuentas de Neon y Vercel.
+- **Publicación:** https://asistencia-pasantes.vercel.app, con la base en Neon. Muestra lo que está en la rama `main` de GitHub.
 
 ## Copia de seguridad
 
@@ -127,7 +136,7 @@ El código está en GitHub, pero solo hasta lo último que subiste. Para subir l
 git push
 ```
 
-El repositorio es público: nunca subas `.env.local`, copias de la base ni datos de personas reales. Los datos siguen solo en esta laptop.
+El repositorio es público: nunca subas `.env.local`, copias de la base ni datos de personas reales. Los datos de la laptop están solo aquí; los de la página publicada, en Neon.
 
 Para guardar los datos en un archivo de tu carpeta personal, con la base encendida:
 

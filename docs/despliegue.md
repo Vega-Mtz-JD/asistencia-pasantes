@@ -23,6 +23,8 @@ Escríbelas solo en el panel del servicio. Nunca en el código ni en un chat.
 
 El plan gratuito de Vercel es para uso personal no comercial. Antes del piloto con la institución hay que consultarle a Vercel.
 
+**Revisa que `DATABASE_URL`, `DATABASE_URL_DIRECT` y `BETTER_AUTH_URL` valgan solo para Production** antes de subir cualquier otra rama. Vercel propone *Production and Preview*, y así una versión de prueba usaría los datos reales.
+
 Para las vistas previas (**Preview**) carga solo un `BETTER_AUTH_SECRET` distinto: sin él fallan. No tienen base de datos, así que no permiten ingresar. Si alguna vez la necesitan, dales una aparte: nunca la real.
 
 Si cambias de servidor, el proxy que tenga delante debe **reemplazar** la cabecera `X-Forwarded-For`. Si solo reenvía la que manda el visitante, cualquiera puede saltarse el límite de intentos.
