@@ -139,13 +139,7 @@ git push
 
 El repositorio es público: nunca subas `.env.local`, copias de la base ni datos de personas reales. Los datos de la laptop están solo aquí; los de la página publicada, en Neon.
 
-Para guardar los datos en un archivo de tu carpeta personal, con la base encendida:
-
-```bash
-docker compose exec -T db pg_dump -U asistencia -Fc asistencia > ~/asistencia-$(date +%F).dump
-```
-
-Ese archivo tiene datos personales: no lo subas a internet.
+Para copiar los datos de la página publicada, cifrados, usa `npm run copia`. Los pasos están en [despliegue.md](despliegue.md#copias-de-seguridad).
 
 ## Si algo falla
 

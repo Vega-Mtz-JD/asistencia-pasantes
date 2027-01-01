@@ -12,6 +12,8 @@
     "test:integration": "vitest run --project integration",
     "test:e2e": "playwright test",
     "admin:create": "tsx scripts/create-admin.mts",
+    "copia": "tsx scripts/copia.mts",
+    "copia:probar": "tsx scripts/copia-probar.mts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.mts",
     "vercel-build": "sh scripts/vercel-build.sh"

@@ -10,3 +10,6 @@ playwright-report/
 next-env.d.ts
 .vercel
 .DS_Store
+# Copias de la base: tienen datos personales
+*.dump
+*.dump.gpg*

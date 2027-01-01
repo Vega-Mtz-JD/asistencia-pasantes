@@ -17,7 +17,8 @@ El pasante toca **Llegué** o **Me voy**. Ninguna ubicación, horario o feriado 
 | Hora del servidor | Hora del celular |
 | Distancia a la oficina, redondeada a 10 m, y margen de error | Coordenadas del pasante |
 | Si usó la red de la oficina, cuando está configurada | Nombre del WiFi |
-| Un número al azar que identifica el navegador | Modelo o número del celular |
+| Un número al azar que identifica el navegador | Número del celular, contactos ni fotos |
+| Al ingresar, la dirección de internet y lo que el navegador dice de sí mismo | Recorrido después de marcar |
 
 **Lo que no prueba:** el GPS falla bajo techo y puede falsificarse, y una cuenta se puede prestar. Son pistas; la confianza viene de sumarlas a la verificación de un funcionario y la revisión del supervisor.
 

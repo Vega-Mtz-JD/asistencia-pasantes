@@ -54,23 +54,35 @@ Agregar la red de la oficina es opcional. Solo se reconoce si el servidor recibe
 2. Cada funcionario ingresa una vez en el navegador que abre la cámara. En iPhone, la aplicación instalada y el navegador guardan sesiones separadas.
 3. Escanea con un Android y un iPhone, con brillo bajo y desde unos dos metros.
 
-## Copia semanal
+## Copias de seguridad
 
-Necesitas `pg_dump` 17 o superior.
+El plan gratuito de Neon solo deja volver atrás unas horas, así que la copia propia es indispensable. Haz una cada semana; durante el piloto, una cada día.
 
-```bash
-pg_dump --format=custom --file="asistencia-$(date +%F).dump" "conexión directa de Neon"
-```
-
-La copia tiene datos personales: guárdala cifrada, donde acuerden con la institución, y nunca en GitHub.
-
-Para restaurarla en una base **vacía**:
+Necesitas Docker encendido y `gpg`, que Debian y Ubuntu ya traen. En tu computadora, dentro del proyecto:
 
 ```bash
-pg_restore --no-owner --dbname="conexión de la base vacía" asistencia-2027-01-08.dump
+npm run copia
 ```
 
-Prueba una restauración antes del piloto. Una copia que nunca se restauró no cuenta.
+Pide la conexión **directa** de Neon (sin `-pooler`) y una contraseña para cifrar. No muestra lo que escribes ni lo guarda en el historial. La copia queda en `copias-asistencia`, en tu carpeta personal; para usar otra, `npm run copia -- --carpeta /ruta`.
+
+Comprueba que sirve, con el nombre que te mostró:
+
+```bash
+npm run copia:probar -- ~/copias-asistencia/asistencia-2027-01-15-173005.dump.gpg
+```
+
+La restaura en una base temporal que se borra sola y dice cuántos pasantes, días y marcas tiene. No toca la base publicada ni la de tu computadora. Una copia que nunca se probó no cuenta.
+
+- Lleva la copia al lugar que acuerden con la institución, y la contraseña a otro distinto. **Sin la contraseña no se puede abrir.**
+- Nunca la subas a GitHub ni la mandes por WhatsApp: tiene datos personales.
+- No incluye las sesiones abiertas: después de restaurar, cada persona vuelve a ingresar.
+
+Para recuperar el sistema, restaura en una base nueva y **vacía**, y después apunta ahí las variables y vuelve a publicar:
+
+```bash
+gpg --decrypt asistencia-2027-01-15-173005.dump.gpg | pg_restore --no-owner --no-privileges --dbname="conexión de la base vacía"
+```
 
 ## Alternativa: Render
 
