@@ -120,6 +120,15 @@ export const holidays = pgTable("holidays", {
   name: text("name").notNull(),
 });
 
+/** Una nota personal por día. Ninguna pantalla se la muestra a otra persona. */
+export const notes = pgTable("notes", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => user.id),
+  date: date("date").notNull(),
+  text: text("text").notNull(),
+  updatedAt: updatedAt(),
+}, (t) => [uniqueIndex("note_user_date").on(t.userId, t.date)]);
+
 /** Dónde queda la oficina. Hay una sola fila. */
 export const office = pgTable("office", {
   id: integer("id").primaryKey().default(1),
