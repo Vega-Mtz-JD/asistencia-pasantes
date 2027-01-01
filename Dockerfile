@@ -1,9 +1,9 @@
-# Uso:
+# Uso (Linux; --network host permite llegar a la base de compose.yaml en localhost:5433):
 #   docker build -t asistencia-pasantes .
-#   docker run --env-file .env.local -p 3000:3000 asistencia-pasantes
+#   docker run --network host --env-file .env.local asistencia-pasantes
 # Migraciones:
 #   docker build --target tools -t asistencia-pasantes-tools .
-#   docker run --env-file .env.local asistencia-pasantes-tools npm run db:migrate
+#   docker run --network host --env-file .env.local asistencia-pasantes-tools npm run db:migrate
 FROM node:22-alpine AS tools
 WORKDIR /app
 COPY package.json package-lock.json ./

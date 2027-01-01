@@ -8,3 +8,5 @@ docs
 tests
 test-results
 playwright-report
+playwright.config.ts
+vitest.config.ts
