@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { areas, holidays, interns, marks, user, workdays } from "@/db/schema";
 import { totalsOf, type ReportDay, type Totals } from "@/lib/report";
 import { laPazDate } from "@/lib/time";
-import { toSegments, type Mark } from "@/lib/workday";
+import { toSegments } from "@/lib/workday";
 import { isValid } from "./attendance";
 import { loadDays, type ReviewDay } from "./review";
 import { visibleTo } from "./scope";
@@ -21,7 +21,8 @@ export type ReportRow = {
   days: ReportDay[];
 };
 
-const isOpen = sql`${workdays.status} in ('pending', 'observed', 'answered')`;
+/** Un día que ningún supervisor cerró todavía. */
+export const isOpen = sql`${workdays.status} in ('pending', 'observed', 'answered')`;
 
 /** Los filtros que puede usar esa persona: solo lo que le toca ver. */
 export async function getFilters(viewerId: string): Promise<{
@@ -56,7 +57,21 @@ async function load(who: SQL | undefined, { from, to }: Range, now: Date): Promi
 
   const past = and(inArray(workdays.internId, ids), lt(workdays.date, laPazDate(now)));
   const inRange = and(past, gte(workdays.date, from), lte(workdays.date, to));
-  const [rows, allMarks, reviewed] = await Promise.all([
+  const [rows, reviewed] = await Promise.all([readDays(inRange), reviewedThroughOf(past)]);
+  const daysOf = Map.groupBy(rows, (row) => row.internId);
+
+  return people.map((person) => {
+    const days = (daysOf.get(person.internId) ?? []).map(({ date, status, holiday, segments, schedule }): ReportDay =>
+      ({ date, status, holiday, segments, schedule }));
+    return { ...person, reviewedThrough: reviewed.get(person.internId) ?? null, totals: totalsOf(days), days };
+  });
+}
+
+/** Días que se muestran, en orden, con lo que necesitan las cuentas. */
+export async function readDays(
+  where: SQL | undefined,
+): Promise<(ReportDay & { id: string; internId: string })[]> {
+  const [rows, allMarks] = await Promise.all([
     db
       .select({
         id: workdays.id, internId: workdays.internId, date: workdays.date, status: workdays.status,
@@ -67,27 +82,21 @@ async function load(who: SQL | undefined, { from, to }: Range, now: Date): Promi
       .from(workdays)
       .innerJoin(interns, eq(interns.userId, workdays.internId))
       .leftJoin(holidays, eq(holidays.date, workdays.date))
-      .where(and(inRange, isVisible))
+      .where(and(where, isVisible))
       .orderBy(asc(workdays.date)),
     db
       .select({ workdayId: marks.workdayId, kind: marks.kind, at: marks.markedAt })
       .from(marks)
       .innerJoin(workdays, eq(workdays.id, marks.workdayId))
-      .where(and(inRange, isValid))
+      .where(and(where, isValid))
       .orderBy(asc(marks.markedAt)),
-    reviewedThroughOf(past),
   ]);
   const marksOfDay = Map.groupBy(allMarks, (mark) => mark.workdayId);
-  const daysOf = Map.groupBy(rows, (row) => row.internId);
-
-  return people.map((person) => {
-    const days = (daysOf.get(person.internId) ?? []).map(({ id, date, status, schedule, holiday, inside }): ReportDay => ({
-      date, status, holiday,
-      segments: toSegments((marksOfDay.get(id) ?? []) as Mark[]),
-      schedule: inside && !holiday ? schedule : null,
-    }));
-    return { ...person, reviewedThrough: reviewed.get(person.internId) ?? null, totals: totalsOf(days), days };
-  });
+  return rows.map(({ inside, schedule, ...day }) => ({
+    ...day,
+    segments: toSegments(marksOfDay.get(day.id) ?? []),
+    schedule: inside && !day.holiday ? schedule : null,
+  }));
 }
 
 async function reviewedThroughOf(past: SQL | undefined): Promise<Map<string, string | null>> {
