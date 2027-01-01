@@ -116,11 +116,18 @@ Para seguir con Claude, abre esta misma sesión en la aplicación y escribe qué
 - **Etapa 1**, cuentas, áreas y horarios: terminada, en la rama `main`.
 - **Etapa 2**, marcar e historial: terminada, en la rama `main`.
 - **Etapa 3**, QR, verificación, revisión del supervisor y correcciones: terminada, en la rama `main`.
-- **Publicación:** falta crear el repositorio en GitHub y las cuentas de Neon y Vercel.
+- **GitHub:** el código está en https://github.com/Vega-Mtz-JD/asistencia-pasantes y es público.
+- **Publicación:** faltan las cuentas de Neon y Vercel.
 
 ## Copia de seguridad
 
-Hoy todo está solo en esta laptop. Hasta que el código esté en GitHub, copia la carpeta del proyecto a un USB de vez en cuando.
+El código está en GitHub, pero solo hasta lo último que subiste. Para subir lo nuevo, después de guardarlo en Git:
+
+```bash
+git push
+```
+
+El repositorio es público: nunca subas `.env.local`, copias de la base ni datos de personas reales. Los datos siguen solo en esta laptop.
 
 Para guardar los datos en un archivo de tu carpeta personal, con la base encendida:
 
