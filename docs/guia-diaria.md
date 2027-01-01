@@ -104,7 +104,7 @@ Para seguir con Claude, abre esta misma sesión en la aplicación y escribe qué
 
 - **Etapa 1**, cuentas, áreas y horarios: terminada, en la rama `main`.
 - **Etapa 2**, marcar e historial: terminada, en la rama `main`.
-- **Etapa 3**, QR, verificación, revisión del supervisor y correcciones: falta planearla.
+- **Etapa 3**, QR, verificación, revisión del supervisor y correcciones: plan escrito en la rama `etapa-3`, falta programarla.
 - **Publicación:** falta crear el repositorio en GitHub y las cuentas de Neon y Vercel.
 
 ## Copia de seguridad
