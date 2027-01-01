@@ -68,7 +68,7 @@ test("de la marca a la aceptación", async ({ browser, baseURL }) => {
   const oto = await seedAccount("viewer", "Oto");
   await db.insert(assignments).values({ assigneeId: oto.userId, internId: ana.userId });
   const viewer = await open(oto);
-  await viewer.getByRole("main").getByRole("link", { name: /^Informes/ }).click();
+  await viewer.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: /^Informes/ }).click();
   await expect(viewer).toHaveURL("/informes");
   await viewer.getByRole("main").getByRole("link", { name: "Ana" }).filter({ visible: true }).click();
   await expect(viewer.getByText("08:00 a 12:30")).toBeVisible();

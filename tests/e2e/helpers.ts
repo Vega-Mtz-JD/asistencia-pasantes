@@ -31,7 +31,7 @@ export async function expectNoSidewaysScroll(page: Page) {
   const [content, screen] = await page.evaluate(() => [
     document.documentElement.scrollWidth, window.innerWidth,
   ]);
-  expect(content).toBeLessThanOrEqual(screen);
+  expect(content, page.url()).toBeLessThanOrEqual(screen);
 }
 
 /** Ingresa y espera a estar dentro, para poder cambiar de página enseguida. */

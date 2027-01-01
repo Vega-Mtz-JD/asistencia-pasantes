@@ -19,8 +19,8 @@ export default async function AccountPage({ params }: PageProps<"/admin/cuentas/
 
   return (
     <AppShell user={user} title={account.name}>
-      <div className="grid gap-10">
-        <p className="text-lg">
+      <div className="grid grid-cols-1 gap-10">
+        <p className="text-lg break-words">
           {ROLE_LABELS[account.role]}, {account.email}
           {!account.active && <strong className="text-destructive"> (cuenta inactiva)</strong>}
         </p>
@@ -37,7 +37,7 @@ export default async function AccountPage({ params }: PageProps<"/admin/cuentas/
           />
         )}
         {account.id === user.id ? (
-          <p className="text-muted-foreground">Esta es tu cuenta. Tu contraseña se cambia desde el encabezado.</p>
+          <p className="text-muted-foreground">Esta es tu cuenta. Tu contraseña se cambia desde el menú.</p>
         ) : (
           <AccountActions userId={account.id} active={account.active} />
         )}

@@ -53,7 +53,7 @@ export function QrView({ name }: { name: string }) {
   return (
     <div className="mx-auto grid w-full max-w-sm justify-items-center gap-5 text-center">
       {/* Siempre negro sobre blanco: muchas cámaras no leen un QR invertido. */}
-      <div className="grid aspect-square w-full place-items-center rounded-3xl bg-white p-2 text-[#16203f]">
+      <div className="grid aspect-square w-full place-items-center rounded-xl border bg-white p-2 text-[#16203f]">
         {code ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img alt="Código QR para verificar tu asistencia" className="size-full"

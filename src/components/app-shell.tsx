@@ -3,6 +3,7 @@ import Link from "next/link";
 import { signOut } from "@/app/session-actions";
 import { Avatar } from "@/components/avatar";
 import { MoreMenu } from "@/components/more-menu";
+import { CreditsLink } from "@/components/notice-link";
 import { NavLink } from "@/components/nav-link";
 import { Mountain } from "@/components/mountain";
 import { ROLE_LABELS, type Role } from "@/lib/roles";
@@ -104,6 +105,7 @@ export function AppShell({ user, title, summary, hero, children }: {
         <div className="mt-auto grid gap-1 pt-6">
           <Person user={user} soft="text-white/85" />
           <Account user={user} className={SIDE_ITEM} />
+          <p className="mt-2 px-3 text-white/85"><CreditsLink /></p>
         </div>
       </div>
 
@@ -129,6 +131,7 @@ export function AppShell({ user, title, summary, hero, children }: {
           <div className="mt-2 grid border-t pt-2">
             {items(menu.slice(IN_BAR), SHEET_ITEM)}
             <Account user={user} className={SHEET_ITEM} />
+            <p className="p-3"><CreditsLink /></p>
           </div>
         </MoreMenu>
       </div>

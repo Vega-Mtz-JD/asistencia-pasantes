@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { Avatar } from "@/components/avatar";
 import { FormError } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import { attempt } from "@/hooks/use-form-action";
@@ -27,9 +28,10 @@ export function VerifyCard({ internId, name, areaName, last, verifiedAt }: {
 
   return (
     <section className="grid max-w-md gap-5">
+      <Avatar id={internId} name={name} className="size-20 text-3xl" />
       <div>
-        <h2 className="text-3xl font-semibold text-balance">{name}</h2>
-        <p className="text-lg text-muted-foreground">{areaName}</p>
+        <h2 className="text-4xl font-semibold text-balance break-words">{name}</h2>
+        <p className="text-xl text-muted-foreground">{areaName}</p>
       </div>
       {last ? (
         <p className="text-xl tabular-nums">{last}</p>

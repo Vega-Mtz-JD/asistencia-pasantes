@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
+import { Avatar } from "@/components/avatar";
 import { Field, SelectField } from "@/components/form";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ROLE_LABELS, ROLES, type Role } from "@/lib/roles";
@@ -53,7 +54,10 @@ export default async function AccountsPage({ searchParams }: PageProps<"/admin/c
                   href={`/admin/cuentas/${account.id}`}
                   className="grid gap-x-6 gap-y-0.5 px-2 py-3.5 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring sm:grid-cols-[1.2fr_1.4fr_8rem_6rem] sm:items-center"
                 >
-                  <span className="min-w-0 font-semibold break-words">{account.name}</span>
+                  <span className="flex min-w-0 items-center gap-3 font-semibold max-sm:mb-1">
+                    <Avatar id={account.id} name={account.name} />
+                    <span className="min-w-0 break-words">{account.name}</span>
+                  </span>
                   <span className="min-w-0 break-all text-muted-foreground">{account.email}</span>
                   <span>{ROLE_LABELS[account.role]}</span>
                   <span className={account.active ? "text-muted-foreground" : "font-semibold text-destructive"}>

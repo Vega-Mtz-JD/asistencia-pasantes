@@ -1,11 +1,16 @@
 import Link from "next/link";
+import { connection } from "next/server";
+import { MessagePage } from "@/components/message-page";
+import { buttonVariants } from "@/components/ui/button";
+import { laPazHour } from "@/lib/time";
 
-export default function NotFound() {
+export default async function NotFound() {
+  // Sin esto quedaría la hora en que se publicó el sistema.
+  await connection();
   return (
-    <main className="mx-auto grid w-full max-w-5xl gap-4 px-5 py-16 sm:px-10">
-      <h1 className="text-4xl font-light">No encontramos esa página</h1>
-      <p>Puede que la dirección esté mal escrita o que ya no exista.</p>
-      <Link href="/inicio" className="font-semibold text-primary underline underline-offset-4">Volver al inicio</Link>
-    </main>
+    <MessagePage title="No encontramos esa página" hour={laPazHour(new Date())}>
+      <p className="text-lg">Puede que la dirección esté mal escrita o que ya no exista.</p>
+      <Link href="/inicio" className={buttonVariants({ variant: "sun", className: "h-12 w-fit px-6 text-base" })}>Volver al inicio</Link>
+    </MessagePage>
   );
 }

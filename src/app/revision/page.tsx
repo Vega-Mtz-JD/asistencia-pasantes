@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
+import { Avatar } from "@/components/avatar";
 import { formatDay } from "@/lib/time";
 import { requireUser } from "@/server/guard";
 import { listReviewable } from "@/server/review";
@@ -28,9 +29,12 @@ export default async function ReviewListPage() {
             <li key={person.internId}>
               <Link href={`/revision/${person.internId}`}
                 className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 rounded-lg px-2 py-5 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring">
-                <span className="grid">
+                <span className="flex min-w-0 items-center gap-4">
+                  <Avatar id={person.internId} name={person.name} />
+                  <span className="grid min-w-0 break-words">
                   <span className="text-lg font-semibold">{person.name}</span>
                   <span className="text-muted-foreground">{person.areaName}</span>
+                  </span>
                 </span>
                 <span className="grid sm:text-right">
                   <span className={person.pending ? "font-medium" : "text-muted-foreground"}>{summary(person)}</span>

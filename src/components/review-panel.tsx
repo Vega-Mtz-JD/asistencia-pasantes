@@ -172,7 +172,7 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
             const name = formatDay(day.date);
             const options = choices(day);
             return (
-              <li key={day.id} className="grid gap-4 py-5">
+              <li key={day.id} className="py-4">
                 <div className="flex items-start gap-3">
                   {options.length > 0 && !isClosed(day.status) ? (
                     // El área para tocar es mayor que el cuadro.
@@ -195,44 +195,48 @@ export function ReviewPanel({ internId, days, reviewedThrough, month }: {
                         <span className="text-muted-foreground">{REVIEW_LABELS[day.status]}</span>
                       )}
                     </div>
-                    <DayFacts day={day} />
-                    {day.halfDays && <p className="text-muted-foreground">Suma {describeHalves(day.halfDays)}.</p>}
-                    <LastReview day={day} />
-                    <PendingCorrection day={day} title={day.segments.length ? "Pide corregir este día" : "Llenó este día después"} />
-                    {emptied(day) && <p className="text-muted-foreground">Al aceptar, el día queda como «No vino».</p>}
-                    {options.includes("accept") && day.suggested && (isClear(day) ? (
-                      <p className="flex flex-wrap items-center gap-x-3 text-muted-foreground">
-                        Suma {describeHalves(day.suggested)}.
-                        <button type="button" disabled={pending} aria-label={`Cambiar la jornada, ${name}`}
-                          className="-m-2 rounded p-2 font-semibold text-primary underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                          onClick={() => setShifts(new Map(shifts).set(keyOf(day), day.suggested!))}>
-                          Cambiar
-                        </button>
-                      </p>
-                    ) : (
-                      <ShiftPicker name={name} day={day} value={shiftOf(day)!} disabled={pending}
-                        onChange={(halves) => setShifts(new Map(shifts).set(keyOf(day), halves))} />
-                    ))}
-                    {day === commenting ? (
-                      <CommentForm
-                        label="¿Por qué lo reabres?" submit="Reabrir día"
-                        pending={pending} error={error} onCancel={() => {
-                          focusOn(document.getElementById(`dia-${day.id}`));
-                          open(null);
-                        }}
-                        onSubmit={(comment) => choose([day], "reopen", { comment })}
-                      />
-                    ) : (
-                      <div className="flex flex-wrap gap-2 empty:hidden">
-                        {/* Un día claro se cierra con "Aceptar todo" o eligiéndolo: sin botones repetidos. */}
-                        {!isClear(day) && options.map((decision) => (
-                          <Button key={decision} variant="outline" className="h-11 px-4" disabled={pending}
-                            aria-label={`${DECISION_LABELS[decision]}, ${name}`} onClick={() => start(day, decision)}>
-                            {DECISION_LABELS[decision]}
-                          </Button>
+                    <div className={day === commenting ? "grid gap-3" : "grid gap-x-10 gap-y-3 lg:grid-cols-[minmax(0,1fr)_auto]"}>
+                      <div className="grid min-w-0 content-start gap-2">
+                        <DayFacts day={day} />
+                        {day.halfDays && <p className="text-muted-foreground">Suma {describeHalves(day.halfDays)}.</p>}
+                        <LastReview day={day} />
+                        <PendingCorrection day={day} title={day.segments.length ? "Pide corregir este día" : "Llenó este día después"} />
+                        {emptied(day) && <p className="text-muted-foreground">Al aceptar, el día queda como «No vino».</p>}
+                        {options.includes("accept") && day.suggested && (isClear(day) ? (
+                          <p className="flex flex-wrap items-center gap-x-3 text-muted-foreground">
+                            Suma {describeHalves(day.suggested)}.
+                            <button type="button" disabled={pending} aria-label={`Cambiar la jornada, ${name}`}
+                              className="-m-2 rounded p-2 font-semibold text-primary underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                              onClick={() => setShifts(new Map(shifts).set(keyOf(day), day.suggested!))}>
+                              Cambiar
+                            </button>
+                          </p>
+                        ) : (
+                          <ShiftPicker name={name} day={day} value={shiftOf(day)!} disabled={pending}
+                            onChange={(halves) => setShifts(new Map(shifts).set(keyOf(day), halves))} />
                         ))}
                       </div>
-                    )}
+                      {day === commenting ? (
+                        <CommentForm
+                          label="¿Por qué lo reabres?" submit="Reabrir día"
+                          pending={pending} error={error} onCancel={() => {
+                            focusOn(document.getElementById(`dia-${day.id}`));
+                            open(null);
+                          }}
+                          onSubmit={(comment) => choose([day], "reopen", { comment })}
+                        />
+                      ) : (
+                        <div className="flex flex-wrap content-start gap-2 empty:hidden lg:max-w-sm lg:justify-end">
+                          {/* Un día claro se cierra con "Aceptar todo" o eligiéndolo: sin botones repetidos. */}
+                          {!isClear(day) && options.map((decision) => (
+                            <Button key={decision} variant="outline" className="h-11 px-4" disabled={pending}
+                              aria-label={`${DECISION_LABELS[decision]}, ${name}`} onClick={() => start(day, decision)}>
+                              {DECISION_LABELS[decision]}
+                            </Button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               </li>

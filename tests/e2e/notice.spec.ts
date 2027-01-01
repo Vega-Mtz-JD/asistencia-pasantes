@@ -59,6 +59,6 @@ test("otros roles no lo ven en su inicio", async ({ page }) => {
   const eva = await seedAccount("supervisor", "Eva");
   await db.update(user).set({ noticeSeenAt: null }).where(eq(user.id, eva.userId));
   await enter(page, eva);
-  await expect(main(page).getByText("Revisión")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hola, Eva");
   await expect(notice(page)).toHaveCount(0);
 });

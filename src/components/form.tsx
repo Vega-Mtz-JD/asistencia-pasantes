@@ -31,7 +31,7 @@ export function SelectField({
   label, className, children, ...props
 }: { label: string } & React.ComponentProps<"select">) {
   return (
-    <label className="grid content-start gap-1.5">
+    <label className="grid min-w-0 grid-cols-1 content-start gap-1.5">
       <span className="font-medium">{label}</span>
       <select className={cn(control, className)} {...props}>{children}</select>
     </label>

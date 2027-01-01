@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { NoticeLink } from "@/components/notice-link";
+import { CreditsLink, NoticeLink } from "@/components/notice-link";
 import { LiveClock } from "@/components/live-clock";
 import { Mountain } from "@/components/mountain";
 import { formatDay, greetingAt, laPazDate, laPazHour } from "@/lib/time";
@@ -32,7 +32,10 @@ export default async function LoginPage() {
           <p className="text-muted-foreground">Ingresa con tu cuenta.</p>
         </div>
         <LoginForm destination={destination} />
-        <NoticeLink />
+        <div className="flex flex-wrap gap-x-6 gap-y-4">
+          <NoticeLink />
+          <CreditsLink />
+        </div>
       </div>
     </main>
   );

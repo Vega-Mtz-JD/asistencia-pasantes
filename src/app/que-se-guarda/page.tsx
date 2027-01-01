@@ -1,8 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Mountain } from "@/components/mountain";
-import { laPazHour } from "@/lib/time";
-import { getSessionUser } from "@/server/guard";
+import { PublicPage } from "@/components/public-page";
 
 export const metadata: Metadata = { title: "Qué se guarda y quién lo ve" };
 
@@ -52,33 +49,20 @@ const SECTIONS: { title: string; items: string[] }[] = [
   },
 ];
 
-export default async function NoticePage() {
-  const user = await getSessionUser();
+export default function NoticePage() {
   return (
-    <>
-      <header className="relative isolate overflow-hidden px-5 pt-10 pb-10 text-white sm:px-10 sm:pt-14">
-        <Mountain place="strip" hour={laPazHour(new Date())} />
-        <h1 className="mx-auto max-w-5xl text-3xl font-semibold text-balance sm:text-4xl">
-          Qué se guarda y quién lo ve
-        </h1>
-      </header>
-      <main className="mx-auto grid w-full max-w-5xl flex-1 content-start gap-8 px-5 py-8 sm:px-10">
-        {SECTIONS.map(({ title, items }) => (
-          <section key={title} className="grid max-w-prose gap-3">
-            <h2 className="text-2xl font-semibold">{title}</h2>
-            <ul className="grid list-disc gap-2 pl-5">
-              {items.map((item) => <li key={item}>{item}</li>)}
-            </ul>
-          </section>
-        ))}
-        <p className="max-w-prose">
-          ¿Tienes dudas, o algo está mal? Habla con tu supervisor o con quien administra el sistema.
-        </p>
-        <Link href={user?.active ? "/inicio" : "/ingresar"}
-          className="w-fit font-semibold text-primary underline underline-offset-4">
-          Volver
-        </Link>
-      </main>
-    </>
+    <PublicPage title="Qué se guarda y quién lo ve">
+      {SECTIONS.map(({ title, items }) => (
+        <section key={title} className="grid max-w-prose gap-3">
+          <h2 className="text-2xl font-semibold">{title}</h2>
+          <ul className="grid list-disc gap-2 pl-5">
+            {items.map((item) => <li key={item}>{item}</li>)}
+          </ul>
+        </section>
+      ))}
+      <p className="max-w-prose">
+        ¿Tienes dudas, o algo está mal? Habla con tu supervisor o con quien administra el sistema.
+      </p>
+    </PublicPage>
   );
 }

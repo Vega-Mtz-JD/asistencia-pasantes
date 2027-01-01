@@ -61,26 +61,26 @@ export function MonthCalendar({ days, weeks, notes, today, mode }: {
           {weeks && <span aria-hidden="true" className="hidden pb-1 pl-4 text-sm text-muted-foreground md:block">Horas</span>}
           {days.map(({ date, state, holiday }, i) => (
             <Fragment key={date}>
-            <button type="button" aria-pressed={date === selected.date}
-              aria-current={date === today ? "date" : undefined}
-              aria-label={[
-                formatDay(date), date === today && "hoy", state && CALENDAR_LABELS[state],
-                holiday && state !== "holiday" && "feriado", notes?.[date] && "con nota",
-              ].filter(Boolean).join(", ")}
-              style={{ gridColumnStart: i === 0 ? weekdayOf(date) : undefined, animationDelay: `${i * 18}ms` }}
-              onClick={() => choose(date)}
-              className={cn(
-                "pop relative h-11 rounded-lg font-medium tabular-nums outline-offset-2 hover:outline-2 hover:outline-input focus-visible:outline-3 focus-visible:outline-ring sm:h-13",
-                state ? STATE_STYLES[state] : "text-muted-foreground",
-                date === today && "ring-2 ring-primary ring-offset-2 ring-offset-card",
-                date === selected.date && "outline-3 outline-foreground hover:outline-3 hover:outline-foreground",
-              )}>
-              {Number(date.slice(8))}
-              {notes?.[date] && (
-                <span aria-hidden="true" className="absolute bottom-1 left-1/2 size-1.5 -translate-x-1/2 rounded-full bg-current" />
-              )}
-            </button>
-            {weekEnding(date) && <WeekHours week={weekEnding(date)!} max={max} />}
+              <button type="button" aria-pressed={date === selected.date}
+                aria-current={date === today ? "date" : undefined}
+                aria-label={[
+                  formatDay(date), date === today && "hoy", state && CALENDAR_LABELS[state],
+                  holiday && state !== "holiday" && "feriado", notes?.[date] && "con nota",
+                ].filter(Boolean).join(", ")}
+                style={{ gridColumnStart: i === 0 ? weekdayOf(date) : undefined, animationDelay: `${i * 18}ms` }}
+                onClick={() => choose(date)}
+                className={cn(
+                  "pop relative h-11 rounded-lg font-medium tabular-nums outline-offset-2 hover:outline-2 hover:outline-input focus-visible:outline-3 focus-visible:outline-ring sm:h-13",
+                  state ? STATE_STYLES[state] : "text-muted-foreground",
+                  date === today && "ring-2 ring-primary ring-offset-2 ring-offset-card",
+                  date === selected.date && "outline-3 outline-foreground hover:outline-3 hover:outline-foreground",
+                )}>
+                {Number(date.slice(8))}
+                {notes?.[date] && (
+                  <span aria-hidden="true" className="absolute bottom-1 left-1/2 size-1.5 -translate-x-1/2 rounded-full bg-current" />
+                )}
+              </button>
+              {weekEnding(date) && <WeekHours week={weekEnding(date)!} max={max} />}
             </Fragment>
           ))}
         </div>

@@ -41,9 +41,9 @@ export function InternForm({
     );
 
   return (
-    <form {...form} className="grid gap-6">
+    <form {...form} className="grid grid-cols-1 gap-6">
       <h2 className="text-2xl font-semibold">Datos de la pasantía</h2>
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <SelectField label="Área" name="areaId" defaultValue={intern?.areaId ?? ""} required>
           <option value="" disabled>Elige un área</option>
           {areas.map((area) => <option key={area.id} value={area.id}>{`${area.name} (piso ${area.floor})`}</option>)}

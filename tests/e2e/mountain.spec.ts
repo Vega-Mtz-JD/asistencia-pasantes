@@ -82,8 +82,8 @@ async function contrastBehind(page: Page, text: Locator) {
   return 1.05 / (all[Math.floor(all.length * 0.98)] + 0.05);
 }
 
-for (const [name, size] of Object.entries({ laptop, phone }))
-  test(`el texto sobre la foto se lee con todos los fondos (${name})`, async ({ page }) => {
+for (const [name, size] of Object.entries({ laptop, phone })) for (const screen of ["ingreso", "pasante", "equipo"] as const)
+  test(`el texto sobre la foto se lee con todos los fondos (${screen}, ${name})`, async ({ page }) => {
     await resetDb();
     await page.setViewportSize(size);
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -110,15 +110,16 @@ for (const [name, size] of Object.entries({ laptop, phone }))
         }
       }
     };
-    await check("/ingresar");
+    if (screen === "ingreso") return check("/ingresar");
     const ana = await seedIntern("Ana");
-    await enter(page, ana);
-    await expectNoSidewaysScroll(page);
-    await check("/inicio");
-    await check("/mi-qr");
+    if (screen === "pasante") {
+      await enter(page, ana);
+      await expectNoSidewaysScroll(page);
+      await check("/inicio");
+      return check("/mi-qr");
+    }
     const eva = await seedAccount("supervisor", "Eva");
     await db.insert(assignments).values({ assigneeId: eva.userId, internId: ana.userId });
-    await page.context().clearCookies();
     await enter(page, eva);
     await expect(page.getByText("están ahora")).toBeVisible();
     await check("/inicio");
