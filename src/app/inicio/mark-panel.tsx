@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { locate } from "@/lib/locate";
 import { LOCATION_LABELS } from "@/lib/location";
+import { newRequestId } from "@/lib/request-id";
 import { laPazDate, laPazTime } from "@/lib/time";
 import { formatDuration, type MarkKind } from "@/lib/workday";
 import type { ActionResult } from "@/server/action";
@@ -47,6 +48,7 @@ export function MarkPanel({ initial }: { initial: HomeState }) {
   /** Sube con cada marca, para descartar datos pedidos antes de ella. */
   const version = useRef(0);
   const skip = useRef<AbortController>(null);
+  const button = useRef<HTMLButtonElement>(null);
   /** Marca enviada sin respuesta: se reintenta con el mismo identificador. */
   const unconfirmed = useRef<{ kind: MarkKind; date: string; requestId: string }>(null);
 
@@ -64,7 +66,14 @@ export function MarkPanel({ initial }: { initial: HomeState }) {
       const asked = version.current;
       try {
         const fresh = await call<HomeState | null>();
-        if (fresh && asked === version.current) setHome(fresh);
+        if (!fresh || asked !== version.current) return;
+        setHome(fresh);
+        // La marca que quedó en duda sí había llegado: se confirma sin que toque de nuevo.
+        const arrived = fresh.marks.find((mark) => mark.requestId === unconfirmed.current?.requestId);
+        if (!arrived) return;
+        unconfirmed.current = null;
+        setError(undefined);
+        setDone(arrived);
       } catch {
         // Sin internet queda lo último que se vio.
       }
@@ -85,12 +94,12 @@ export function MarkPanel({ initial }: { initial: HomeState }) {
     setError(undefined);
     setDone(undefined);
     const { next: kind, asksLocation } = home;
-    const date = laPazDate(new Date(now));
-    const last = unconfirmed.current;
-    const same = last?.kind === kind && last.date === date;
-    const { requestId } = (unconfirmed.current = same
-      ? last : { kind, date, requestId: crypto.randomUUID() });
     try {
+      const date = laPazDate(new Date(now));
+      const last = unconfirmed.current;
+      const same = last?.kind === kind && last.date === date;
+      const { requestId } = (unconfirmed.current = same
+        ? last : { kind, date, requestId: newRequestId() });
       skip.current = new AbortController();
       if (asksLocation) setPhase("locating");
       const position = asksLocation ? await locate(navigator, skip.current.signal) : null;
@@ -101,6 +110,7 @@ export function MarkPanel({ initial }: { initial: HomeState }) {
         body: JSON.stringify({ kind, requestId, position }),
       });
       unconfirmed.current = null;
+      version.current += 1;
       if (reply.home) setHome(reply.home);
       if (reply.result.ok) {
         setDone(reply.result.data);
@@ -109,11 +119,12 @@ export function MarkPanel({ initial }: { initial: HomeState }) {
         await new Promise((resolve) => setTimeout(resolve, 600));
       } else setError(reply.result.error);
     } catch {
+      version.current += 1;
       setError(LOST);
+    } finally {
+      setPhase("idle");
+      busy.current = false;
     }
-    setPhase("idle");
-    version.current += 1;
-    busy.current = false;
   }
 
   return (
@@ -122,19 +133,27 @@ export function MarkPanel({ initial }: { initial: HomeState }) {
         <p className="text-8xl leading-none font-light tracking-tight tabular-nums sm:text-9xl">
           <time>{laPazTime(new Date(now))}</time>
         </p>
-        <button type="button" onClick={mark} disabled={!ready || phase !== "idle"}
-          className="h-16 rounded-3xl bg-white text-xl font-semibold text-[#1b2a6b] outline-none transition-transform focus-visible:ring-3 focus-visible:ring-[#ffd68a] active:scale-[0.98] disabled:opacity-80">
+        <button ref={button} type="button" onClick={mark} disabled={!ready}
+          // Desactivarlo del todo le quitaría el foco a quien usa teclado.
+          aria-disabled={phase !== "idle"}
+          className="h-16 rounded-3xl bg-white text-xl font-semibold text-[#1b2a6b] outline-none transition-transform focus-visible:ring-3 focus-visible:ring-[#ffd68a] active:scale-[0.98] disabled:opacity-80 aria-disabled:opacity-80">
           {phase === "locating" ? "Buscando tu ubicación…"
             : phase === "sending" ? "Registrando…"
             : home.next === "in" ? "Llegué" : "Me voy"}
         </button>
         {phase === "locating" && (
-          <button type="button" onClick={() => skip.current?.abort()}
+          <button type="button" onClick={() => {
+              button.current?.focus();
+              skip.current?.abort();
+            }}
             className="h-11 rounded-full border border-white/60 bg-[#101a4a]/60 font-medium outline-none focus-visible:ring-3 focus-visible:ring-[#ffd68a]">
             Marcar sin ubicación
           </button>
         )}
-        <div role="status">{done && <Confirmation mark={done} />}</div>
+        <div role="status">
+          {phase === "locating" && <span className="sr-only">Buscando tu ubicación…</span>}
+          {done && <Confirmation mark={done} />}
+        </div>
         {error && <p role="alert" className="rounded-2xl bg-[#101a4a]/90 px-5 py-4">{error}</p>}
       </div>
 

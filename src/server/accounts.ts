@@ -120,7 +120,8 @@ async function keepAnAdmin(tx: Tx, leavingId: string): Promise<void> {
     .from(user)
     .where(and(eq(user.role, "admin"), eq(user.active, true)))
     .orderBy(asc(user.id))
-    .for("update");
+    // Con "update" chocaría con el historial, que al guardar comprueba que su autor exista.
+    .for("no key update");
   if (admins.length === 1 && admins[0].id === leavingId)
     throw new UserError("Debe quedar al menos un administrador activo.");
 }

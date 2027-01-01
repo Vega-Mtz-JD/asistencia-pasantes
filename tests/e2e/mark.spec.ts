@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { sql } from "drizzle-orm";
 import { marks } from "@/db/schema";
 import { db, enter, expectNoSidewaysScroll, OFFICE, resetDb, seedAccount, seedIntern, seedOffice } from "./helpers";
 
@@ -44,9 +45,11 @@ test("si nadie responde al permiso, se puede marcar sin ubicación", async ({ pa
   });
   await enter(page, await seedIntern("Ana"));
   await arrive(page).click();
-  await expect(page.getByText("Buscando tu ubicación…")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Buscando tu ubicación…" })).toBeFocused();
+  await expect(page.getByRole("status")).toHaveText("Buscando tu ubicación…");
   await page.getByRole("button", { name: "Marcar sin ubicación" }).click();
   await expect(page.getByRole("status")).toHaveText(/sin ubicación\.$/);
+  await expect(leave(page)).toBeFocused();
 });
 
 test("sin oficina configurada no pide ubicación", async ({ page }) => {
@@ -84,6 +87,78 @@ test("si se pierde la respuesta, tocar de nuevo no duplica", async ({ page }) =>
   await expect(page.getByRole("status")).toHaveText(/^Llegada registrada/);
   await expect(alert(page)).toHaveCount(0);
   expect(await rows()).toEqual([saved]);
+});
+
+/** El servidor guarda la marca, pero el celular no se entera. */
+async function loseReply(page: Page) {
+  await page.route("**/api/marcas", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await route.fetch();
+    await route.abort();
+  });
+  await arrive(page).click();
+  await expect(alert(page)).toHaveText(/^No pudimos confirmar/);
+  await page.unroute("**/api/marcas");
+}
+const comeBack = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+
+test("tras perder la respuesta, volver a la página confirma la marca sin tocar", async ({ page }) => {
+  await enter(page, await seedIntern("Ana"));
+  await loseReply(page);
+  await comeBack(page);
+  await expect(page.getByRole("status")).toHaveText(/^Llegada registrada a las \d\d:\d\d\.$/);
+  await expect(alert(page)).toHaveCount(0);
+  await expect(leave(page)).toBeVisible();
+  expect(await rows()).toHaveLength(1);
+});
+
+test("una llegada nueva no se confunde con la que quedó sin confirmar", async ({ page }) => {
+  await enter(page, await seedIntern("Ana"));
+  await loseReply(page);
+  await age();
+  const sent = await page.request.post("/api/marcas", {
+    data: { kind: "out", requestId: crypto.randomUUID(), position: null },
+  });
+  expect((await sent.json()).result.ok).toBe(true);
+  await db.update(marks).set({ markedAt: sql`${marks.markedAt} - interval '2 minutes'` });
+  await comeBack(page);
+  await expect(alert(page)).toHaveCount(0);
+  await expect(arrive(page)).toBeVisible();
+  await arrive(page).click();
+  await expect(leave(page)).toBeVisible();
+  expect(await rows()).toHaveLength(3);
+});
+
+test("se puede marcar aunque la página no tenga HTTPS", async ({ page }) => {
+  // Sin conexión segura, el navegador no ofrece randomUUID.
+  await page.addInitScript(() => Reflect.deleteProperty(Crypto.prototype, "randomUUID"));
+  await enter(page, await seedIntern("Ana"));
+  await arrive(page).click();
+  await expect(page.getByRole("status")).toHaveText(/^Llegada registrada/);
+});
+
+test("una actualización pedida mientras se marca no deshace la marca", async ({ page }) => {
+  await enter(page, await seedIntern("Ana"));
+  await expect(arrive(page)).toBeEnabled();
+  await page.waitForLoadState("networkidle");
+  let old = "";
+  await page.route("**/api/marcas", async (route) => {
+    if (route.request().method() === "GET") {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      return route.fulfill({ contentType: "application/json", body: old });
+    }
+    const response = await route.fetch();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await route.fulfill({ response });
+  });
+  old = await (await page.request.get("/api/marcas")).text();
+  const late = page.waitForResponse((response) => response.request().method() === "GET" && response.url().endsWith("/api/marcas"));
+  await arrive(page).click();
+  await page.waitForTimeout(150);
+  await comeBack(page);
+  await late;
+  await page.waitForTimeout(300);
+  await expect(leave(page)).toBeVisible();
 });
 
 test("volver a la página sin internet no la rompe", async ({ page, context }) => {

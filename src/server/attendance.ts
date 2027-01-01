@@ -10,10 +10,16 @@ import { getOffice } from "./office";
 import { getIntern } from "./organization";
 import { isOfficeNetwork } from "./request-info";
 
-export type MarkView = Mark & { location: LocationResult | null; officeNetwork: boolean | null };
+export type MarkView = Mark & {
+  location: LocationResult | null;
+  officeNetwork: boolean | null;
+  /** Deja que el celular reconozca una marca cuya respuesta se perdió. */
+  requestId: string;
+};
 
 const view = {
   kind: marks.kind, at: marks.markedAt, location: marks.location, officeNetwork: marks.officeNetwork,
+  requestId: marks.requestId,
 };
 
 const RELOAD = "Recarga la página e intenta de nuevo.";
@@ -126,7 +132,8 @@ export async function getToday(
 
 /** Guarda qué hizo hoy el pasante. Un texto vacío lo borra. */
 export async function setDescription(internId: string, text: string, now = new Date()): Promise<void> {
-  const description = text.trim() || null;
+  // Los formularios envían \r\n: la persona ve y cuenta un solo carácter.
+  const description = text.replace(/\r\n/g, "\n").trim() || null;
   if (description && description.length > 500) throw new UserError("Usa como máximo 500 caracteres.");
   const [day] = await db
     .update(workdays)

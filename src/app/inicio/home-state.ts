@@ -1,20 +1,12 @@
-import type { LocationResult } from "@/lib/location";
 import { laPazTime } from "@/lib/time";
 import { toSegments, type MarkKind } from "@/lib/workday";
-import { getToday } from "@/server/attendance";
+import { getToday, type MarkView } from "@/server/attendance";
 import { getOffice } from "@/server/office";
 
 /** Una marca lista para mostrar. */
-export type ShownMark = {
-  kind: MarkKind;
-  time: string;
-  location: LocationResult | null;
-  officeNetwork: boolean | null;
-};
+export type ShownMark = Omit<MarkView, "at"> & { time: string };
 
-export const showMark = ({ at, ...mark }: {
-  kind: MarkKind; at: Date; location: LocationResult | null; officeNetwork: boolean | null;
-}): ShownMark => ({ ...mark, time: laPazTime(at) });
+export const showMark = ({ at, ...mark }: MarkView): ShownMark => ({ ...mark, time: laPazTime(at) });
 
 /** Lo que necesita la pantalla del pasante, en valores que viajan como JSON. */
 export type HomeState = {

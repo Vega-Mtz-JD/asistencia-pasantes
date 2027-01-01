@@ -40,7 +40,7 @@ describe("marcar", () => {
     const ana = await makeIntern();
     expect(await getToday(ana, at("08:00:00"))).toEqual({ next: "in", marks: [], description: null });
     const arrival = await send(ana, "in", at("08:02:10"));
-    expect(arrival).toEqual({ kind: "in", at: at("08:02:10"), location: null, officeNetwork: null });
+    expect(arrival).toEqual({ kind: "in", at: at("08:02:10"), location: null, officeNetwork: null, requestId: expect.any(String) });
     expect(await getToday(ana, at("08:03:00"))).toMatchObject({ next: "out", marks: [arrival] });
     await send(ana, "out", at("12:00:00"));
     expect((await getToday(ana, at("12:00:01")))?.next).toBe("in");
@@ -162,6 +162,9 @@ describe("descripción", () => {
     await setDescription(ana, "  Ordené el archivo  ", now);
     expect((await getToday(ana, now))?.description).toBe("Ordené el archivo");
     await expect(setDescription(ana, "x".repeat(501), now)).rejects.toThrow("Usa como máximo 500 caracteres.");
+    // El formulario envía cada salto de línea como dos caracteres; la persona ve uno.
+    await setDescription(ana, `${"x".repeat(498)}\r\ny`, now);
+    expect((await getToday(ana, now))?.description).toBe(`${"x".repeat(498)}\ny`);
     await setDescription(ana, " ", now);
     expect((await getToday(ana, now))?.description).toBeNull();
   });

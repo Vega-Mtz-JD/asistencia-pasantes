@@ -184,4 +184,19 @@ describe("corregir datos", () => {
     await Promise.allSettled([demote(a, b), demote(b, a)]);
     expect((await db.select().from(user)).filter((row) => row.role === "admin")).toHaveLength(1);
   });
+
+  test("corregir la cuenta y guardar su pasantía a la vez no se traban", async () => {
+    const admin = await makeUser("admin");
+    const ana = await makeUser("intern");
+    const areaId = await saveArea(admin.id, { name: "Sistemas", floor: "2" });
+    const saves = Array.from({ length: 12 }, (_, i) => [
+      updateAccount(admin.id, ana.id, { name: `Ana ${i}`, email: ana.email, role: "intern" }),
+      saveIntern(admin.id, {
+        userId: ana.id, areaId, career: `Carrera ${i}`, startDate: "2027-01-04", toleranceMinutes: 15,
+        schedule: [{ weekday: 1, startTime: "08:00", endTime: "12:00" }],
+      }),
+    ]).flat();
+    const results = await Promise.allSettled(saves);
+    expect(results.filter((result) => result.status === "rejected")).toEqual([]);
+  });
 });
