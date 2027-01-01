@@ -10,7 +10,7 @@ import { requireUser } from "@/server/guard";
 import { getFilters, getReport, type ReportRow } from "@/server/reports";
 import { Figures, HowItCounts } from "./figures";
 import { readQuery, toQuery } from "./query";
-import { linkStyle, MonthLinks, RangeFields } from "./range-fields";
+import { Downloads, linkStyle, MonthLinks, RangeFields } from "./range-fields";
 
 export const metadata: Metadata = { title: "Informes" };
 
@@ -53,7 +53,12 @@ export default async function ReportsPage({ searchParams }: PageProps<"/informes
           </div>
         </Form>
         <FormError>{error}</FormError>
-        {!error && (rows.length ? <Rows rows={rows} query={toQuery(range)} /> : <p className="text-lg">Sin datos en estas fechas.</p>)}
+        {!error && (rows.length ? (
+          <>
+            <Downloads query={toQuery({ ...range, areaId, internId })} />
+            <Rows rows={rows} query={toQuery(range)} />
+          </>
+        ) : <p className="text-lg">Sin datos en estas fechas.</p>)}
         <HowItCounts />
       </div>
     </AppShell>

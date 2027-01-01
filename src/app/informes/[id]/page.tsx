@@ -14,7 +14,7 @@ import { requireUser } from "@/server/guard";
 import { getInternDays } from "@/server/reports";
 import { Figures, HowItCounts } from "../figures";
 import { readQuery, toQuery } from "../query";
-import { linkStyle, MonthLinks, RangeFields } from "../range-fields";
+import { Downloads, linkStyle, MonthLinks, RangeFields } from "../range-fields";
 
 export const metadata: Metadata = { title: "Informe de un pasante" };
 
@@ -48,6 +48,7 @@ export default async function InternReportPage({ params, searchParams }: PagePro
         <FormError>{error}</FormError>
         {!error && (
           <>
+            <Downloads query={toQuery({ ...range, internId: id })} />
             <Figures totals={row.totals} />
             {days.length === 0 && <p className="text-lg">Sin datos en estas fechas.</p>}
             <ol className="divide-y border-y empty:hidden">

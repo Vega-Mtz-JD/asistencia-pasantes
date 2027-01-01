@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { assignments, interns } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -140,4 +141,33 @@ test("sin asignaciones explica qué hacer; otros roles no entran", async ({ page
     await page.goto("/informes/x");
     await expect(page).toHaveURL("/sin-permiso");
   }
+});
+
+test("descarga lo mismo que muestra, y nada ajeno", async ({ page, browser, baseURL }) => {
+  const { ana, luis, viewer } = await setup("viewer");
+  await enter(page, viewer);
+  await page.goto(`/informes/${ana.userId}?${whole}`);
+  for (const [name, extension, start] of [["Descargar PDF", "pdf", "%PDF"], ["Descargar Excel", "xlsx", "PK"]]) {
+    const waiting = page.waitForEvent("download");
+    await main(page).getByRole("link", { name }).click();
+    const file = await waiting;
+    expect(file.suggestedFilename()).toBe(`asistencia-${date(1)}-a-${date(28)}.${extension}`);
+    expect(readFileSync(await file.path()).subarray(0, start.length).toString()).toBe(start);
+  }
+  const get = (query: string) => page.request.get(`/informes/descargar?${query}`, { maxRedirects: 0 });
+  const good = await get(`formato=pdf&${whole}`);
+  expect(good.status()).toBe(200);
+  expect(good.headers()["cache-control"]).toBe("private, no-store");
+  expect((await get(`formato=doc&${whole}`)).status()).toBe(400);
+  expect((await get("formato=pdf&desde=2026-02-30&hasta=")).status()).toBe(400);
+  for (const filter of [`pasante=${luis.userId}`, "pasante=nada", "pasante=%00", "area=nada"])
+    expect((await get(`formato=xlsx&${whole}&${filter}`)).status()).toBe(404);
+
+  await page.context().clearCookies();
+  await enter(page, ana);
+  expect((await get(`formato=pdf&${whole}`)).headers().location).toBe("/sin-permiso");
+  const stranger = await browser.newContext({ baseURL });
+  const denied = await stranger.request.get(`/informes/descargar?formato=pdf&${whole}`, { maxRedirects: 0 });
+  expect(denied.headers().location).toMatch(/\/ingresar$/);
+  await stranger.close();
 });

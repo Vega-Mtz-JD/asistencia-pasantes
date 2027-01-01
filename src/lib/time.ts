@@ -47,3 +47,8 @@ const dayParts = new Intl.DateTimeFormat("es-BO", { weekday: "long", day: "numer
 
 /** AAAA-MM-DD como "viernes 8 de enero". */
 export const formatDay = (date: string): string => dayParts.format(new Date(date)).replace(",", "");
+
+const longDate = new Intl.DateTimeFormat("es-BO", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+/** AAAA-MM-DD como "8 de enero de 2027". */
+export const formatDate = (date: string): string => longDate.format(new Date(date));

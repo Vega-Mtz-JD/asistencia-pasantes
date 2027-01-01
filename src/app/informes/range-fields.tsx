@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { Field } from "@/components/form";
+import { buttonVariants } from "@/components/ui/button";
 import { monthName, shiftMonth } from "@/lib/month";
 import { addDays, laPazDate } from "@/lib/time";
+import { cn } from "@/lib/utils";
 
 export const linkStyle = "font-semibold text-primary underline underline-offset-4";
 
@@ -13,6 +15,17 @@ export function RangeFields({ from, to }: { from: string; to: string }) {
       <Field label="Desde" name="desde" type="date" defaultValue={from} max={yesterday} />
       <Field label="Hasta" name="hasta" type="date" defaultValue={to} max={yesterday} />
     </>
+  );
+}
+
+/** Las dos descargas del informe que está en pantalla. */
+export function Downloads({ query }: { query: string }) {
+  const style = cn(buttonVariants({ variant: "outline", className: "h-11 px-4" }));
+  return (
+    <div className="flex flex-wrap gap-2">
+      <a href={`/informes/descargar?formato=pdf&${query}`} className={style}>Descargar PDF</a>
+      <a href={`/informes/descargar?formato=xlsx&${query}`} className={style}>Descargar Excel</a>
+    </div>
   );
 }
 
