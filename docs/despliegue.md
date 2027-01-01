@@ -35,6 +35,15 @@ DATABASE_URL="conexión directa de Neon" npm run admin:create -- --name "Nombre"
 
 Muestra la contraseña temporal una sola vez.
 
+## Ubicación de la oficina
+
+1. La dirección pública debe empezar con `https://`. Sin eso, los celulares no dan la ubicación. En tu computadora, `http://localhost` también sirve.
+2. Ingresa como administrador y abre **Oficina**.
+3. Copia las coordenadas del edificio desde un mapa y empieza con un radio de 100 metros.
+4. Prueba marcar en cada piso, con WiFi y con datos móviles. Si salen muchas ubicaciones imprecisas, ajusta el radio.
+
+Agregar la red de la oficina es opcional. Solo se reconoce si el servidor recibe **una** dirección en `X-Forwarded-For`; con varios proxies queda sin comprobar.
+
 ## Copia semanal
 
 Necesitas `pg_dump` 17 o superior.
