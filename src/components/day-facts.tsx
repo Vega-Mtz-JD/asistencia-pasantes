@@ -77,7 +77,7 @@ export function PendingCorrection({ day, title }: { day: ReviewDay; title: strin
       {day.correction.description && (
         <p className="break-words whitespace-pre-line">Qué hizo: {day.correction.description}</p>
       )}
-      <p className="break-words whitespace-pre-line">Motivo: {day.correction.reason}</p>
+      {day.segments.length > 0 && <p className="break-words whitespace-pre-line">Motivo: {day.correction.reason}</p>}
     </div>
   );
 }

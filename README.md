@@ -32,31 +32,38 @@ En el celular se puede instalar desde el menú del navegador, con **Agregar a pa
 2. Un funcionario lo escanea con la cámara normal de su celular y toca **Verificar**. Queda unido a la última marca de hoy.
 3. Si quien escanea es su supervisor, ve además los días acumulados. También están en **Revisión**, sin escanear.
 
-**Aceptar todo** cierra los días con llegada y salida que coinciden con su horario. Lo demás se decide aparte, uno por uno o eligiendo varios:
+**Aceptar todo** cierra los días con llegada y salida que coinciden con su horario, marcados ese mismo día. Lo demás se decide aparte, uno por uno o eligiendo varios:
 
 | Estado | Qué significa | Qué sigue |
 |---|---|---|
-| Por revisar | Nadie lo decidió todavía | Aceptar u observar. Sin registro: no vino o justificado |
-| Observado | El supervisor hizo una pregunta | El pasante responde o pide corregir las horas |
+| Por revisar | Nadie lo decidió todavía | Aceptar o pedir corrección. Sin registro: no vino o justificado |
+| Por corregir | El supervisor pidió cambiar o explicar algo | El pasante corrige el día o responde |
 | Respondido | El pasante contestó | El supervisor acepta, o marca no vino o justificado |
 | Aceptado | Cuenta en las horas | Solo el supervisor puede reabrirlo |
 | No vino, Justificado | Cerrado, sin sumar horas | Solo el supervisor puede reabrirlo |
 
-Una corrección propone cómo debió quedar el día completo. Mientras nadie la resuelva, el pasante puede retirarla. Si se acepta, las marcas originales se guardan anuladas y el día dice **Corregido**.
+El pasante puede llenar días pasados o corregirlos desde que empezó su pasantía: pone sus horas y lo que hizo, y lo envía. El supervisor lo acepta en un paso o le pide corregirlo con un comentario, las veces que haga falta. Hasta entonces no suma y el pasante puede retirarlo. Al aceptar, las marcas originales se guardan anuladas y el día dice **Corregido** o **Llenado después**.
+
+## Calendario
+
+![Inicio del pasante: su mes en colores, el detalle de un día y sus gráficos](docs/capturas/calendario.png)
+
+Cada día tiene el color de su estado: aceptado, en revisión, por corregir, sin llenar, feriado o sin asistencia. Al tocarlo se ven sus horas, lo que hizo y qué sigue. Cualquier persona puede dejar **notas personales** en un día: en el sistema solo las ve quien las escribió.
 
 ## Avisos e informes
 
-![Inicio del administrador: quién llegó hoy y qué conviene mirar](docs/capturas/inicio.png)
+![Inicio del administrador: gráficos del equipo, cómo va cada pasante y qué conviene mirar](docs/capturas/inicio.png)
 
-**Hoy** dice quién llegó, quién se fue y a quién se espera. **Para mirar** reúne pistas de los días sin cerrar: sin registro, sin salida, lejos de la oficina, atrasos, un mismo celular usado por dos pasantes y días que esperan revisión hace más de una semana. Al revisar el día, el aviso se va.
+El inicio muestra las horas aceptadas del mes, la asistencia de la semana y una fila por pasante: si llegó hoy, cómo va su semana y cuánto falta revisar. **Ver calendario** abre su mes. **Para mirar** reúne pistas de los días sin cerrar: sin registro, sin salida, lejos de la oficina, atrasos, un mismo celular usado por dos pasantes y días que esperan revisión hace más de una semana. Al revisar el día, el aviso se va.
 
 ![Informe de un mes, con descarga en PDF y Excel](docs/capturas/informes.png)
 
 | Quién | Ve |
 |---|---|
-| Administrador | Hoy, avisos e informes de todos |
+| Administrador | Equipo, avisos e informes de todos, y horas por área |
 | Supervisor | Lo mismo, de sus asignados, y decide en **Revisión** |
-| Observador | Hoy e informes de sus asignados, sin decidir |
+| Observador | Equipo e informes de sus asignados, sin decidir |
+| Funcionario | A quiénes verificó en los últimos 30 días |
 
 Cómo se cuenta:
 

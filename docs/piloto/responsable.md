@@ -36,7 +36,7 @@
 
 1. Avisa: «hoy solo WhatsApp». Nadie pierde su día.
 2. Abre `/api/salud`. Si no dice `{"ok":true}`, mira el panel de Vercel. Si lo dice y aun así no funciona, mira el de Neon: esa página no comprueba la base.
-3. Cuando vuelva, los pasantes piden la corrección de ese día.
+3. Cuando vuelva, los pasantes llenan ese día desde su calendario.
 
 **Detén el piloto** si alguien ve datos de otra persona o se pierden marcas. Anota la hora y no borres nada.
 

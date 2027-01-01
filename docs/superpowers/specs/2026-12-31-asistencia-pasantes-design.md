@@ -2,6 +2,8 @@
 
 Estado: **aprobado el 2026-12-31**. Lo marcado con (P) es una propuesta nuestra que nadie pidió expresamente: corregir si no cuadra.
 
+Desde la etapa 6, [el diseño del calendario y los paneles](2027-01-01-calendario-y-paneles-design.md) reemplaza lo que aquí se dice de observar, corregir y los paneles.
+
 ## 1. Para qué
 
 Hoy los pasantes mandan una foto por WhatsApp con un funcionario al llegar y al salir. Consultar días u horas después es difícil. Una planilla en papel tampoco permite comprobar las horas.

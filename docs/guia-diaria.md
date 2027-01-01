@@ -69,7 +69,8 @@ Para probar la verificación y la revisión necesitas varias cuentas abiertas a 
 1. Como **administrador**, crea un funcionario y un supervisor, y en la cuenta del supervisor asígnale el pasante.
 2. Como **pasante**, marca tu llegada y abre **Mi QR**.
 3. Como **supervisor**, abre **Revisión**. Solo muestra días que ya terminaron, así que el día de hoy aparece mañana.
-4. Como **pasante**, abre **Mi asistencia**, entra a un día anterior y toca **Corregir las horas**. Solo se puede desde el día en que se creó la cuenta.
+4. Como **pasante**, toca un día pasado en el calendario del inicio y elige **Llenar este día**. Se puede desde el inicio de su pasantía.
+5. Como **supervisor**, vuelve a **Revisión**: acéptalo, o toca **Pedir corrección** y escribe qué debe cambiar.
 
 La cámara no puede abrir el QR de tu laptop: su dirección dice `localhost`, que en el celular es el propio celular.
 
@@ -126,6 +127,7 @@ Para seguir con Claude, abre esta misma sesión en la aplicación y escribe qué
 - **Etapa 3**, QR, verificación, revisión del supervisor y correcciones: terminada, en la rama `main`.
 - **Etapa 4**, informes, avisos y observador: terminada, en la rama `main` y publicada.
 - **Planilla por jornadas:** medio día o día completo, confirmados por el supervisor. En la rama `main` y publicada.
+- **Etapa 6**, calendario, días pasados, notas y paneles: en la rama `etapa-6-calendario`, sin publicar.
 - **GitHub:** el código está en https://github.com/Vega-Mtz-JD/asistencia-pasantes y es público.
 - **Publicación:** https://asistencia-pasantes.vercel.app, con la base en Neon. Muestra lo que está en la rama `main` de GitHub.
 

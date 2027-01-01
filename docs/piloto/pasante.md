@@ -13,9 +13,9 @@
 3. Durante el piloto, **sigue mandando también la foto por WhatsApp**.
 
 **Si algo pasa**
-- **Olvidaste marcar:** desde el día siguiente, abre **Mi asistencia**, elige el día y toca **Corregir las horas**.
-- **Corregiste mal:** toca **Retirar la corrección** y pide otra.
-- **Tu supervisor preguntó algo:** lo verás en el inicio. Responde ahí mismo.
+- **Olvidaste marcar:** desde el día siguiente, toca ese día en el calendario del inicio y elige **Llenar este día** o **Corregir este día**.
+- **Lo enviaste mal:** toca **Retirar lo que envié** y envíalo de nuevo.
+- **Tu supervisor te pide corregir un día:** lo verás en el inicio. Corrígelo o responde ahí mismo.
 - **La página no abre:** usa WhatsApp como siempre y corrige el día después.
 
 Puedes dejar el piloto cuando quieras, sin dar motivos.
