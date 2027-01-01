@@ -3,10 +3,9 @@ import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
 import { AlertList } from "@/components/alert-list";
 import { NoticeLink } from "@/components/notice-link";
-import { Mountain } from "@/components/mountain";
 import { TeamBoard } from "@/components/team-board";
 import { lastMonth, readMonth } from "@/lib/month";
-import { addDays, formatDay, laPazDate, laPazHour, laPazTime } from "@/lib/time";
+import { addDays, formatDay, laPazDate, laPazTime } from "@/lib/time";
 import { KIND_LABELS } from "@/lib/workday";
 import { listAlerts } from "@/server/alerts";
 import { requireUser, type SessionUser } from "@/server/guard";
@@ -19,6 +18,7 @@ import { toQuery } from "@/app/informes/query";
 import { HOW_TO_SCAN } from "@/app/verificar/how-to-scan";
 import { loadHome } from "./home-state";
 import { InternBoard } from "./intern-board";
+import { InternHero } from "./intern-hero";
 import { MarkPanel } from "./mark-panel";
 import { NoticeCard } from "./notice-card";
 
@@ -124,25 +124,22 @@ async function Overview({ user }: { user: SessionUser }) {
 
 async function InternHome({ user, month }: { user: SessionUser; month: string }) {
   const [home, unread] = await Promise.all([loadHome(user.id), needsNotice(user.id)]);
+  const notice = unread && <NoticeCard />;
   return (
     <AppShell user={user} hero={
       <main className="flex-1">
-        <div className="relative isolate overflow-hidden px-5 pt-8 pb-14 text-white sm:px-10 sm:pb-20">
-          <Mountain place="home" hour={laPazHour(new Date())} />
-          <div className="grid gap-5">
-            <h1 id="saludo" data-on-photo="" tabIndex={-1} className="text-2xl font-semibold outline-none">Hola, {user.name.split(" ")[0]}</h1>
-            {unread && <NoticeCard />}
-            {home ? (
-              <MarkPanel initial={home} />
-            ) : (
-              <p className="max-w-md rounded-2xl bg-[#101a4a]/90 px-5 py-4 text-lg">
+        {home ? <MarkPanel initial={home} name={user.name} notice={notice} /> : (
+          <InternHero name={user.name} now={new Date().getTime()}>
+            <div className="grid max-w-xl gap-4">
+              {notice}
+              <p className="rounded-lg bg-[#101a4a]/90 px-5 py-4 text-lg">
                 Faltan datos en tu cuenta. Pide al administrador que los complete.
               </p>
-            )}
-            {!unread && <NoticeLink />}
-          </div>
-        </div>
-        {home && <InternBoard userId={user.id} month={month} />}
+            </div>
+          </InternHero>
+        )}
+        {home && <InternBoard userId={user.id} month={month} questions={home.questions} />}
+        {!unread && <div className="px-5 pb-10 sm:px-10"><NoticeLink /></div>}
       </main>
     } />
   );

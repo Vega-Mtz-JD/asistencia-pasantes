@@ -2,11 +2,14 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { Fragment } from "react";
+import { weekName } from "@/components/charts";
 import { NoteForm } from "@/components/note-form";
 import { STATE_STYLES, StateName } from "@/components/day-state";
 import { buttonVariants } from "@/components/ui/button";
 import { CALENDAR_LABELS, CALENDAR_STATES, type CalendarDay } from "@/lib/calendar";
 import { REVIEW_LABELS } from "@/lib/day";
+import type { Week } from "@/lib/progress";
 import { describeHalves } from "@/lib/shift";
 import { formatDay, weekdayOf } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -22,8 +25,10 @@ const WEEKDAYS = ["L", "M", "M", "J", "V", "S", "D"];
 const firstUpper = (text: string) => text[0].toUpperCase() + text.slice(1);
 
 /** Un mes: cada día con su número y el color de su estado, y el detalle del que se toca. */
-export function MonthCalendar({ days, notes, today, mode }: {
+export function MonthCalendar({ days, weeks, notes, today, mode }: {
   days: CalendarDay[];
+  /** Con esto, cada semana muestra sus horas al lado y el detalle va debajo. */
+  weeks?: Week[];
   /** Notas de quien mira, por fecha. Sin esto no hay notas. */
   notes?: Record<string, string>;
   today: string;
@@ -42,26 +47,30 @@ export function MonthCalendar({ days, notes, today, mode }: {
     url.searchParams.set("dia", date);
     window.history.replaceState(null, "", url);
   };
+  const weekEnding = (date: string) => weeks?.find((week) => week.to === date);
+  const max = Math.max(1, ...(weeks ?? []).map((week) => week.acceptedHours + week.reviewHours));
   const shown = CALENDAR_STATES.filter((state) => mode.kind !== "general" || state === "holiday");
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[3fr_2fr]">
+    <div className={cn("grid gap-8", !weeks && "lg:grid-cols-[3fr_2fr]")}>
       <div className="grid content-start gap-4">
-        <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+        <div className={cn("grid grid-cols-7 gap-1 sm:gap-1.5", weeks && "md:grid-cols-[repeat(7,minmax(0,1fr))_6.5rem]")}>
           {WEEKDAYS.map((name, i) => (
             <span key={i} aria-hidden="true" className="pb-1 text-center text-sm text-muted-foreground">{name}</span>
           ))}
+          {weeks && <span aria-hidden="true" className="hidden pb-1 pl-4 text-sm text-muted-foreground md:block">Horas</span>}
           {days.map(({ date, state, holiday }, i) => (
-            <button key={date} type="button" aria-pressed={date === selected.date}
+            <Fragment key={date}>
+            <button type="button" aria-pressed={date === selected.date}
               aria-current={date === today ? "date" : undefined}
               aria-label={[
                 formatDay(date), date === today && "hoy", state && CALENDAR_LABELS[state],
                 holiday && state !== "holiday" && "feriado", notes?.[date] && "con nota",
               ].filter(Boolean).join(", ")}
-              style={i === 0 ? { gridColumnStart: weekdayOf(date) } : undefined}
+              style={{ gridColumnStart: i === 0 ? weekdayOf(date) : undefined, animationDelay: `${i * 18}ms` }}
               onClick={() => choose(date)}
               className={cn(
-                "relative h-11 rounded-lg font-medium tabular-nums outline-offset-2 hover:outline-2 hover:outline-input focus-visible:outline-3 focus-visible:outline-ring sm:h-13",
+                "pop relative h-11 rounded-lg font-medium tabular-nums outline-offset-2 hover:outline-2 hover:outline-input focus-visible:outline-3 focus-visible:outline-ring sm:h-13",
                 state ? STATE_STYLES[state] : "text-muted-foreground",
                 date === today && "ring-2 ring-primary ring-offset-2 ring-offset-card",
                 date === selected.date && "outline-3 outline-foreground hover:outline-3 hover:outline-foreground",
@@ -71,6 +80,8 @@ export function MonthCalendar({ days, notes, today, mode }: {
                 <span aria-hidden="true" className="absolute bottom-1 left-1/2 size-1.5 -translate-x-1/2 rounded-full bg-current" />
               )}
             </button>
+            {weekEnding(date) && <WeekHours week={weekEnding(date)!} max={max} />}
+            </Fragment>
           ))}
         </div>
         <ul aria-label="Qué significa cada color" className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
@@ -82,15 +93,34 @@ export function MonthCalendar({ days, notes, today, mode }: {
           )}
         </ul>
       </div>
-      <DayDetail key={selected.date} day={selected} today={today} mode={mode} note={notes && (notes[selected.date] ?? "")} />
+      <DayDetail below={!!weeks} key={selected.date} day={selected} today={today} mode={mode} note={notes && (notes[selected.date] ?? "")} />
     </div>
   );
 }
 
-function DayDetail({ day, today, mode, note }: { day: CalendarDay; today: string; mode: Mode; note?: string }) {
+/** Las horas de una semana, al final de su fila. */
+function WeekHours({ week, max }: { week: Week; max: number }) {
+  const { acceptedHours, reviewHours } = week;
+  return (
+    <div data-week="" className="hidden content-center gap-1.5 pl-4 md:col-start-8 md:grid">
+      <span className="sr-only">Del {weekName(week)}: {acceptedHours} horas aceptadas y {reviewHours} en revisión</span>
+      {(acceptedHours > 0 || reviewHours > 0) && (
+        <>
+          <span aria-hidden="true" className="text-sm leading-none font-semibold tabular-nums">{acceptedHours} h</span>
+          <span aria-hidden="true" className="flex h-1.5 gap-0.5">
+            {acceptedHours > 0 && <span className="grow-in rounded-sm bg-day-accepted" style={{ width: `${(acceptedHours / max) * 100}%` }} />}
+            {reviewHours > 0 && <span className="grow-in rounded-sm bg-day-review" style={{ width: `${(reviewHours / max) * 100}%` }} />}
+          </span>
+        </>
+      )}
+    </div>
+  );
+}
+
+function DayDetail({ below, day, today, mode, note }: { /** Si va debajo del mes y no al lado. */ below: boolean; day: CalendarDay; today: string; mode: Mode; note?: string }) {
   const { date, state } = day;
   return (
-    <section aria-label="Día elegido" className="grid content-start gap-3 border-t pt-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">
+    <section aria-label="Día elegido" className={cn("grid content-start gap-3 border-t pt-5", !below && "lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8")}>
       <div>
         <h3 className="text-xl font-semibold">{firstUpper(formatDay(date))}</h3>
         {(state || date === today) && (

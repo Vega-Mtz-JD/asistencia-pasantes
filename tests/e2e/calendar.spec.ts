@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { assignments, holidays, notes, workdays } from "@/db/schema";
-import { formatDay, laPazDate } from "@/lib/time";
+import { addDays, formatDay, laPazDate, weekdayOf } from "@/lib/time";
 import { db, enter, expectNoSidewaysScroll, onlySeededDays, pastMonth, resetDb, seedAccount, seedDay, seedIntern } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
@@ -51,8 +51,44 @@ test("el mes se ve en colores, y cada día dice su estado a quien no los ve", as
 
   const progress = page.getByRole("region", { name: "Mi avance" });
   await expect(progress.getByText("4 h", { exact: true }).first()).toBeVisible();
-  await expect(progress).toContainText("1 sin llenar");
+  await expect(progress).toContainText("y 4 h más en revisión");
   await expect(page.getByText("4 horas aceptadas", { exact: true })).toBeVisible();
+});
+
+test("cada semana muestra sus horas al lado", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await enter(page, await setup());
+  await page.goto(`/inicio?mes=${pastMonth}`);
+  const weeks = calendar(page).locator("[data-week]");
+  const monday = (day: number) => weekdayOf(date(day)) === 1;
+  const last = Number(addDays(`${laPazDate(new Date()).slice(0, 7)}-01`, -1).slice(8));
+  const starts = Array.from({ length: last }, (_, i) => i + 1).filter((day) => day === 1 || monday(day));
+  await expect(weeks).toHaveCount(starts.length);
+  const week = (day: number) => weeks.nth(starts.findLastIndex((start) => start <= day));
+  await expect(week(4)).toContainText("4 h");
+  await expect(week(4)).toContainText(/4 horas aceptadas/);
+  await expect(week(last)).not.toContainText("4 horas aceptadas");
+});
+
+test("Te falta lleva a cada día pendiente, y sin pendientes lo dice", async ({ page }) => {
+  const ana = await setup();
+  await enter(page, ana);
+  await page.goto(`/inicio?mes=${pastMonth}`);
+  const todo = page.getByRole("region", { name: "Te falta" });
+  await expect(todo.getByRole("link")).toHaveCount(2);
+  await todo.getByRole("link", { name: `Corregir el ${formatDay(date(6))}` }).click();
+  await expect(page).toHaveURL(new RegExp(`/asistencia/${date(6)}`));
+  await page.goBack();
+  await todo.getByRole("link", { name: `Llenar el ${formatDay(date(7))}` }).click();
+  await expect(page).toHaveURL(new RegExp(`/asistencia/${date(7)}`));
+  await expect(page.getByLabel("Llegada 1")).toBeVisible();
+  // En el mes en curso también se ve lo que quedó del anterior.
+  await page.goto("/inicio");
+  await expect(todo.getByRole("link", { name: `Llenar el ${formatDay(date(7))}` })).toBeVisible();
+  await db.update(workdays).set({ status: "accepted", halfDays: 1 }).where(eq(workdays.internId, ana.userId));
+  await page.goto(`/inicio?mes=${pastMonth}`);
+  await expect(page.getByText("Estás al día")).toBeVisible();
+  await expect(todo.getByRole("link")).toHaveCount(0);
 });
 
 for (const colorScheme of ["light", "dark"] as const)

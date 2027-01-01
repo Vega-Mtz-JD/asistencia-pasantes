@@ -135,3 +135,31 @@
     letter-spacing: -0.02em;
   }
 }
+
+/* Una sola entrada al abrir la página, para los días y las barras. */
+@layer components {
+  .pop {
+    animation: pop 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards;
+  }
+  .grow-in {
+    transform-origin: left;
+    animation: grow-in 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+  }
+  @keyframes grow-in {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pop,
+    .grow-in {
+      animation: none;
+    }
+  }
+}

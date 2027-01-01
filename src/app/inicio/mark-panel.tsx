@@ -2,14 +2,19 @@
 
 import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Button } from "@/components/ui/button";
+import { useServerClock } from "@/hooks/use-server-clock";
 import { locate } from "@/lib/locate";
 import { describePlace } from "@/lib/location";
 import { newRequestId } from "@/lib/request-id";
-import { formatDay, laPazDate, laPazTime } from "@/lib/time";
-import { formatDuration, KIND_LABELS, type MarkKind } from "@/lib/workday";
+import { shiftProgress } from "@/lib/shift-progress";
+import { laPazDate, laPazTime } from "@/lib/time";
+import { formatDuration, KIND_LABELS, minutesOf, type MarkKind } from "@/lib/workday";
 import type { ActionResult } from "@/server/action";
 import { DescriptionForm } from "./description-form";
+import { InternHero } from "./intern-hero";
 import type { HomeState, ShownMark } from "./home-state";
 
 const LOST = "No pudimos confirmar tu marca. Toca de nuevo: no se duplicará.";
@@ -31,11 +36,26 @@ async function call<T>(init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+const SECOND =
+  "flex h-11 items-center justify-center rounded-lg border border-white/60 bg-[#101a4a]/70 font-medium outline-none hover:bg-[#101a4a] focus-visible:ring-3 focus-visible:ring-sun";
+
 const noSubscription = () => () => {};
 
-export function MarkPanel({ initial }: { initial: HomeState }) {
+/** Minutos de hoy, contando el tramo que sigue abierto. */
+function minutesWorked({ minutes, marks, next, date }: HomeState, now: Date): number {
+  const last = marks.at(-1);
+  // Pasada la medianoche, la hora ya no es la de ese día.
+  if (!last || next === "in" || laPazDate(now) !== date) return minutes;
+  return minutes + Math.max(0, minutesOf(laPazTime(now)) - minutesOf(last.time));
+}
+
+/** El encabezado del pasante con su botón para marcar, y debajo lo que marcó hoy. */
+export function MarkPanel({ initial, name, notice }: { initial: HomeState; name: string; notice: React.ReactNode }) {
+  const router = useRouter();
   const [home, setHome] = useState(initial);
-  const [now, setNow] = useState(initial.now);
+  const now = useServerClock(home.now);
+  /** Los días por corregir que ya muestra la página. */
+  const questions = useRef(initial.questions.join());
   const [phase, setPhase] = useState<"idle" | "locating" | "sending">("idle");
   // Falso hasta que carga el código: antes de eso el botón no haría nada.
   const ready = useSyncExternalStore(noSubscription, () => true, () => false);
@@ -49,15 +69,6 @@ export function MarkPanel({ initial }: { initial: HomeState }) {
   /** Marca enviada sin respuesta: se reintenta con el mismo identificador. */
   const unconfirmed = useRef<{ kind: MarkKind; date: string; requestId: string }>(null);
 
-  // La hora es la del servidor; el celular solo aporta el tiempo transcurrido.
-  useEffect(() => {
-    const start = performance.now();
-    const tick = () => setNow(home.now + performance.now() - start);
-    tick();
-    const timer = setInterval(tick, 1000);
-    return () => clearInterval(timer);
-  }, [home.now]);
-
   useEffect(() => {
     const update = async () => {
       const asked = version.current;
@@ -65,6 +76,10 @@ export function MarkPanel({ initial }: { initial: HomeState }) {
         const fresh = await call<HomeState | null>();
         if (!fresh || asked !== version.current) return;
         setHome(fresh);
+        if (fresh.questions.join() !== questions.current) {
+          questions.current = fresh.questions.join();
+          router.refresh();
+        }
         // La marca que quedó en duda sí había llegado: se confirma sin que toque de nuevo.
         const arrived = fresh.marks.find((mark) => mark.requestId === unconfirmed.current?.requestId);
         if (!arrived) return;
@@ -82,7 +97,7 @@ export function MarkPanel({ initial }: { initial: HomeState }) {
     // "Atrás" puede mostrar una copia guardada de la página.
     void update();
     return () => document.removeEventListener("visibilitychange", onVisible);
-  }, []);
+  }, [router]);
 
   async function mark() {
     if (busy.current) return;
@@ -124,83 +139,87 @@ export function MarkPanel({ initial }: { initial: HomeState }) {
     }
   }
 
+  const last = home.marks.at(-1);
+  const worked = minutesWorked(home, new Date(now));
+  const progress = shiftProgress(home.schedule, worked);
   return (
-    <div className="grid gap-8">
-      <div className="grid max-w-sm gap-5">
-        <p className="text-8xl leading-none font-light tracking-tight tabular-nums sm:text-9xl">
-          <time>{laPazTime(new Date(now))}</time>
-        </p>
-        <button ref={button} type="button" onClick={mark} disabled={!ready}
-          // Desactivarlo del todo le quitaría el foco a quien usa teclado.
-          aria-disabled={phase !== "idle"}
-          className="h-16 rounded-3xl bg-white text-xl font-semibold text-[#1b2a6b] outline-none transition-transform focus-visible:ring-3 focus-visible:ring-[#ffd68a] active:scale-[0.98] disabled:opacity-80 aria-disabled:opacity-80">
-          {phase === "locating" ? "Buscando tu ubicación…"
-            : phase === "sending" ? "Registrando…"
-            : home.next === "in" ? "Llegué" : "Me voy"}
-        </button>
-        {phase === "locating" && (
-          <button type="button" onClick={() => {
-              button.current?.focus();
-              skip.current?.abort();
-            }}
-            className="h-11 rounded-full border border-white/60 bg-[#101a4a]/60 font-medium outline-none focus-visible:ring-3 focus-visible:ring-[#ffd68a]">
-            Marcar sin ubicación
-          </button>
-        )}
-        <Link href="/mi-qr"
-          className="flex h-11 items-center justify-center rounded-full border border-white/60 bg-[#101a4a]/60 font-medium outline-none focus-visible:ring-3 focus-visible:ring-[#ffd68a]">
-          Mostrar mi QR
-        </Link>
-        <div role="status">
-          {phase === "locating" && <span className="sr-only">Buscando tu ubicación…</span>}
-          {done && <Confirmation mark={done} />}
+    <>
+      <InternHero name={name} now={home.now}>
+        <div className="grid items-end gap-x-10 gap-y-3.5 lg:grid-cols-[minmax(0,1fr)_16rem]">
+          <div className="grid max-w-xl gap-3.5">
+            {notice}
+            <div role="status">
+              {phase === "locating" && <span className="sr-only">Buscando tu ubicación…</span>}
+              {done && <Confirmation mark={done} />}
+            </div>
+            {error && <p role="alert" className="rounded-lg bg-[#101a4a]/90 px-5 py-4">{error}</p>}
+            {last && (
+              <div className="grid gap-2">
+                <p className="flex flex-wrap justify-between gap-x-4">
+                  <strong className="font-semibold">{last.kind === "in" ? "Llegaste" : "Saliste"} a las {last.time}</strong>
+                  <span className="tabular-nums">{progress ? progress.label : `Hoy llevas ${formatDuration(worked)}`}</span>
+                </p>
+                {progress && (
+                  <>
+                    <div aria-hidden="true" className="h-3 overflow-hidden rounded-full bg-white/35">
+                      <div className="grow-in h-full rounded-full bg-white" style={{ width: `${progress.percent}%` }} />
+                    </div>
+                    <p aria-hidden="true" className="flex justify-between text-sm tabular-nums">
+                      <span>{home.schedule[0].startTime}</span><span>{home.schedule.at(-1)!.endTime}</span>
+                    </p>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+          <div className="grid gap-3">
+            <Button ref={button} type="button" variant="sun" onClick={mark} disabled={!ready}
+              // Desactivarlo del todo le quitaría el foco a quien usa teclado.
+              aria-disabled={phase !== "idle"}
+              className="h-15 w-full text-xl font-semibold aria-disabled:opacity-85">
+              {phase === "locating" ? "Buscando tu ubicación…"
+                : phase === "sending" ? "Registrando…"
+                : home.next === "in" ? "Llegué" : "Me voy"}
+            </Button>
+            {phase === "locating" ? (
+              <button type="button" className={SECOND} onClick={() => {
+                button.current?.focus();
+                skip.current?.abort();
+              }}>
+                Marcar sin ubicación
+              </button>
+            ) : <Link href="/mi-qr" className={SECOND}>Mostrar mi QR</Link>}
+          </div>
         </div>
-        {error && <p role="alert" className="rounded-2xl bg-[#101a4a]/90 px-5 py-4">{error}</p>}
-      </div>
-
-      {home.questions.length > 0 && (
-        <ul aria-label="Preguntas de tu supervisor" className="grid max-w-xl gap-2">
-          {home.questions.slice(0, 3).map((date) => (
-            <li key={date}>
-              <Link href={`/asistencia/${date}`}
-                className="block rounded-2xl bg-[#101a4a]/90 px-5 py-4 underline decoration-[#ffd68a] underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-[#ffd68a]">
-                Tu supervisor te pide corregir el {formatDay(date)}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      </InternHero>
 
       {(home.marks.length > 0 || home.asksLocation) && (
-        <section aria-label="Hoy" className="grid max-w-xl gap-5 rounded-3xl bg-[#101a4a]/90 p-5 sm:p-7">
+        <section aria-label="Hoy" className="grid gap-5 border-b px-5 py-6 sm:px-10">
           {home.marks.length > 0 && (
-            <ul className="divide-y divide-white/15">
+            <ul className="flex flex-wrap gap-x-10 gap-y-2">
               {home.marks.map((mark, i) => (
-                <li key={i} className="flex flex-wrap items-baseline gap-x-4 py-2.5 first:pt-0">
-                  <span className="w-20 font-medium">{KIND_LABELS[mark.kind]}</span>
-                  <span className="text-lg tabular-nums">{mark.time}</span>
-                  <span className="text-white/80">{describePlace(mark)}</span>
-                  {mark.verifiedBy.length > 0 && (
-                    <span className="text-[#ffd68a]">verificó {mark.verifiedBy.join(", ")}</span>
-                  )}
+                <li key={i} className="flex flex-wrap items-baseline gap-x-2.5">
+                  <span className="font-semibold">{KIND_LABELS[mark.kind]}</span>
+                  <span className="tabular-nums">{mark.time}</span>
+                  <span className="text-muted-foreground">{describePlace(mark)}</span>
+                  {mark.verifiedBy.length > 0 && <span>verificó {mark.verifiedBy.join(", ")}</span>}
                 </li>
               ))}
             </ul>
           )}
           {home.marks.some((mark) => mark.kind === "out") && (
-            <>
-              <p>Hoy llevas {formatDuration(home.minutes)}.</p>
+            <div className="max-w-xl">
               <DescriptionForm key={home.date} date={home.date} description={home.description} />
-            </>
+            </div>
           )}
           {home.asksLocation && (
-            <p className="text-sm text-white/80">
+            <p className="max-w-prose text-sm text-muted-foreground">
               Tu ubicación se pide solo al marcar. Guardamos la distancia aproximada a la oficina, no el punto exacto.
             </p>
           )}
         </section>
       )}
-    </div>
+    </>
   );
 }
 
@@ -212,9 +231,9 @@ function Confirmation({ mark }: { mark: ShownMark }) {
       initial={{ opacity: 0, y: still ? 0 : 14 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: "spring", stiffness: 320, damping: 26 }}
-      className="flex items-center gap-4 rounded-2xl bg-[#101a4a]/90 px-5 py-4"
+      className="flex items-center gap-4 rounded-lg bg-[#101a4a]/90 px-4 py-3"
     >
-      <svg viewBox="0 0 40 40" className="size-10 shrink-0" fill="none" stroke="#ffd68a" strokeWidth="2.5"
+      <svg viewBox="0 0 40 40" className="size-9 shrink-0 stroke-sun" fill="none" strokeWidth="2.5"
         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         {["M20 3a17 17 0 1 1 0 34a17 17 0 1 1 0-34", "M12.5 20.5l5.2 5.2L28 15"].map((d, i) => (
           <motion.path key={d} d={d} initial={{ pathLength: still ? 1 : 0 }} animate={{ pathLength: 1 }}

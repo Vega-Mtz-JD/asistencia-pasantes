@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { sql } from "drizzle-orm";
-import { marks } from "@/db/schema";
+import { eq, sql } from "drizzle-orm";
+import { holidays, marks, schedules, user } from "@/db/schema";
+import { laPazDate } from "@/lib/time";
 import { db, enter, expectNoSidewaysScroll, OFFICE, resetDb, seedAccount, seedIntern, seedOffice } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
@@ -225,7 +226,50 @@ test("marca la salida y después cuenta qué hizo", async ({ page }) => {
   await expect(page.getByText("Guardado.")).toBeVisible();
   await page.reload();
   await expect(page.getByLabel(/Qué hiciste hoy/)).toHaveValue("Ordené el archivo");
-  await expect(page.getByText(/^Hoy llevas \d+ min\.$/)).toBeVisible();
+  await expect(page.getByText(/^\d+ min de 4 h$/)).toBeVisible();
+});
+
+for (const unread of [false, true])
+  test(`en un celular chico «Llegué» se ve entero${unread ? ", aun con el aviso" : ""}`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await seedOffice();
+    const ana = await seedIntern("Ana");
+    if (unread) await db.update(user).set({ noticeSeenAt: null }).where(eq(user.id, ana.userId));
+    await enter(page, ana);
+    const box = (await arrive(page).boundingBox())!;
+    const bar = (await page.getByRole("navigation", { name: "Principal" }).boundingBox())!;
+    expect(box.y).toBeGreaterThan(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
+    await expectNoSidewaysScroll(page);
+  });
+
+test("la barra de la jornada aparece solo cuando el servidor responde", async ({ page }) => {
+  await enter(page, await seedIntern("Ana"));
+  const worked = page.getByText(/ de 4 h$/);
+  await expect(worked).toHaveCount(0);
+  await page.route("**/api/marcas", (route) => route.request().method() === "POST" ? route.abort() : route.continue());
+  await arrive(page).click();
+  await expect(alert(page)).toHaveText(/^No pudimos confirmar/);
+  await expect(worked).toHaveCount(0);
+  await expect(page.getByText(/^Llegada registrada/)).toHaveCount(0);
+  await page.unroute("**/api/marcas");
+  await arrive(page).click();
+  await expect(worked).toBeVisible();
+  await expect(page.getByText(/^Llegaste a las \d\d:\d\d$/)).toBeVisible();
+  await expect(page.getByRole("main").locator("header")).not.toContainText(/atras|tarde|falta/i);
+});
+
+test("sin horario hoy, o en feriado, se marca igual y no hay barra", async ({ page }) => {
+  const ana = await seedIntern("Ana");
+  await db.insert(holidays).values({ date: laPazDate(new Date()), name: "Aniversario" });
+  await enter(page, ana);
+  await arrive(page).click();
+  await expect(page.getByText(/^Hoy llevas \d+ min$/)).toBeVisible();
+  await db.delete(holidays);
+  await db.delete(schedules);
+  await page.reload();
+  await expect(leave(page)).toBeVisible();
+  await expect(page.getByText(/^Hoy llevas \d+ min$/)).toBeVisible();
 });
 
 test("un pasante sin datos sabe qué hacer", async ({ page }) => {

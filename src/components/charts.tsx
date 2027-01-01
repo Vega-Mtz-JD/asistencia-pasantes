@@ -5,7 +5,7 @@ import { formatDay } from "@/lib/time";
 import type { Team } from "@/server/team";
 
 const dayOfMonth = (date: string) => Number(date.slice(8));
-const weekName = ({ from, to }: Pick<Week, "from" | "to">) =>
+export const weekName = ({ from, to }: Pick<Week, "from" | "to">) =>
   from === to ? String(dayOfMonth(from)) : `${dayOfMonth(from)} al ${dayOfMonth(to)}`;
 /** Una altura que crece con el valor y deja ver los pequeños. */
 const sizeOf = (value: number, max: number) => `${value ? Math.max(4, (value / max) * 100) : 0}%`;

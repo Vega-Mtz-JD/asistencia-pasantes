@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { db, type Db, type Tx } from "@/db";
-import { interns, schedules, user, workdays } from "@/db/schema";
+import { holidays, interns, schedules, user, workdays } from "@/db/schema";
 import type { DaySchedule } from "@/lib/day";
 import { addDays, laPazDate, weekdayOf } from "@/lib/time";
 
@@ -41,6 +41,17 @@ export async function weekOf(tx: Db | Tx, internId: string): Promise<Map<number,
       { startTime: startTime.slice(0, 5), endTime: endTime.slice(0, 5) },
     ]);
   return byWeekday;
+}
+
+/** Los tramos que le tocan un día según su horario actual. Vacío en feriado o fuera de su pasantía. */
+export async function blocksOn(internId: string, date: string): Promise<DaySchedule["blocks"]> {
+  const [week, [intern], free] = await Promise.all([
+    weekOf(db, internId),
+    db.select({ start: interns.startDate, end: interns.endDate }).from(interns).where(eq(interns.userId, internId)),
+    db.$count(holidays, eq(holidays.date, date)),
+  ]);
+  if (!intern || free || date < intern.start || (intern.end && date > intern.end)) return [];
+  return week.get(weekdayOf(date)) ?? [];
 }
 
 /**
